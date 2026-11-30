@@ -33,16 +33,18 @@ Conventions inherited from 46 (locked 2026-11-26 plan):
     (46 needed low-LR polish only because they were outside its space).
 
 Search space (CNN; kernel/channel ranges narrowed by the manual sweeps —
-kernel curve flat with k17 best, channels flat with overfit at 64+):
+kernel curve flat with k17 best, channels flat with overfit at 64+;
+epochs trimmed + batch widened 2026-11-26 to match the FFNN evidence —
+baseline best-val epochs 7-11, house bs=256):
   lr              float  1e-4..3e-3 (log)
-  epochs          cat    {20, 30, 40, 60}
+  epochs          cat    {10, 15, 20, 30}
   weight_decay    float  1e-6..1e-2 (log)
   dropout         float  0.1..0.5
   n_conv_layers   int    1..3          (conditional channels_i/kernel_i)
   channels_i      cat    {8, 16, 32}   (per conv layer i)
   kernel_i        cat    {11, 15, 17}  (per conv layer i)
   dense_units     cat    {32, 64, 128}
-  batch_size      cat    {32, 64}
+  batch_size      cat    {64, 128, 256}
   Fixed: AdamW, ReLU, same padding, naive GAP, BCEWithLogitsLoss.
 
 Usage (repo root; one worker tunes ONE outer bucket):
@@ -136,12 +138,12 @@ def build_trial_cnn(in_dim, p):
 def suggest(trial):
     p = {
         "lr": trial.suggest_float("lr", 1e-4, 3e-3, log=True),
-        "epochs": trial.suggest_categorical("epochs", [20, 30, 40, 60]),
+        "epochs": trial.suggest_categorical("epochs", [10, 15, 20, 30]),
         "weight_decay": trial.suggest_float("weight_decay", 1e-6, 1e-2, log=True),
         "dropout": trial.suggest_float("dropout", 0.1, 0.5),
         "n_conv_layers": trial.suggest_int("n_conv_layers", 1, 3),
         "dense_units": trial.suggest_categorical("dense_units", [32, 64, 128]),
-        "batch_size": trial.suggest_categorical("batch_size", [32, 64]),
+        "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
     }
     for i in range(1, p["n_conv_layers"] + 1):   # conditional per-layer shape
         p[f"channels_{i}"] = trial.suggest_categorical(f"channels_{i}", [8, 16, 32])
@@ -151,13 +153,14 @@ def suggest(trial):
 
 # known-good configs seeded into every fresh study (trial 1-2): manual
 # kernel-sweep winner (k17, 1 layer, c32 = cnn_simple_k17 twin) and the
-# 2-layer depth reference (k17/k17, TwoLayerCNN twin).
+# 2-layer depth reference (k17/k17, TwoLayerCNN twin). batch_size 256 =
+# house canonical (05a runs bs=256).
 ANCHORS = [
     {"lr": 1e-3, "epochs": 30, "weight_decay": 1e-6, "dropout": 0.1,
-     "n_conv_layers": 1, "dense_units": 32, "batch_size": 64,
+     "n_conv_layers": 1, "dense_units": 32, "batch_size": 256,
      "channels_1": 32, "kernel_1": 17},               # cnn_simple_k17 twin
     {"lr": 1e-3, "epochs": 30, "weight_decay": 1e-6, "dropout": 0.1,
-     "n_conv_layers": 2, "dense_units": 32, "batch_size": 64,
+     "n_conv_layers": 2, "dense_units": 32, "batch_size": 256,
      "channels_1": 32, "kernel_1": 17,
      "channels_2": 32, "kernel_2": 17},                # cnn_2layer_k17_k17 twin
 ]

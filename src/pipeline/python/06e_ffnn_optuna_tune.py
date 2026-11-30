@@ -31,15 +31,16 @@ Conventions inherited from 46 (locked 2026-11-26 plan):
     lr/n_estimators were outside its space; here lr and epochs are IN the
     space, so the phase is obsolete. State this in methods.
 
-Search space (FFNN):
+Search space (FFNN; epochs trimmed + batch widened 2026-11-26 after the
+h6pepcut1 baseline showed best-val epochs 7-11 everywhere and house bs=256):
   lr              float  1e-4..3e-3 (log)
-  epochs          cat    {20, 30, 40, 60}
+  epochs          cat    {10, 15, 20, 30}
   weight_decay    float  1e-6..1e-2 (log)
   dropout         float  0.1..0.6
   n_hidden_layers int    1..4          (conditional units_i below)
   units_i         int    16..256       (per hidden layer i)
   activation      cat    {ReLU, GELU, LeakyReLU}
-  batch_size      cat    {32, 64}
+  batch_size      cat    {64, 128, 256}
   Fixed: AdamW, BCEWithLogitsLoss, slot-major flatten (L*D) input.
 
 Usage (repo root; one worker tunes ONE outer bucket):
@@ -129,13 +130,13 @@ def build_trial_ffnn(in_dim, p):
 def suggest(trial):
     p = {
         "lr": trial.suggest_float("lr", 1e-4, 3e-3, log=True),
-        "epochs": trial.suggest_categorical("epochs", [20, 30, 40, 60]),
+        "epochs": trial.suggest_categorical("epochs", [10, 15, 20, 30]),
         "weight_decay": trial.suggest_float("weight_decay", 1e-6, 1e-2, log=True),
         "dropout": trial.suggest_float("dropout", 0.1, 0.6),
         "n_hidden_layers": trial.suggest_int("n_hidden_layers", 1, 4),
         "activation": trial.suggest_categorical("activation",
                                                  ["ReLU", "GELU", "LeakyReLU"]),
-        "batch_size": trial.suggest_categorical("batch_size", [32, 64]),
+        "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
     }
     for i in range(1, p["n_hidden_layers"] + 1):   # conditional width per layer
         p[f"units_{i}"] = trial.suggest_int(f"units_{i}", 16, 256)
@@ -144,12 +145,13 @@ def suggest(trial):
 
 # known-good configs seeded into every fresh study (trial 1-2), so TPE
 # starts at the zoo baselines instead of burning startup trials there.
+# batch_size 256 = house canonical (06a baseline 0.7173 trained there).
 ANCHORS = [
     {"lr": 1e-3, "epochs": 30, "weight_decay": 1e-6, "dropout": 0.1,
-     "n_hidden_layers": 1, "activation": "ReLU", "batch_size": 64,
+     "n_hidden_layers": 1, "activation": "ReLU", "batch_size": 256,
      "units_1": 32},                                   # ffnn_simple twin
     {"lr": 1e-3, "epochs": 30, "weight_decay": 1e-6, "dropout": 0.1,
-     "n_hidden_layers": 2, "activation": "ReLU", "batch_size": 64,
+     "n_hidden_layers": 2, "activation": "ReLU", "batch_size": 256,
      "units_1": 32, "units_2": 32},                    # ffnn_2layer twin
 ]
 
