@@ -2,11 +2,13 @@
 """48_xgb_optuna_delong.py
 Before/after significance + figure for the XGB Optuna tuning campaign.
 
-Four canon runs (flank5_rmdup, h6+pepcut1, n=45,278), all official nested CV:
+Thesis method = joint 9-parameter Optuna search (TPE, 100 trials;
+learning_rate and n_estimators included in the space). Four canon runs
+(flank5_rmdup, h6+pepcut1, n=45,278), all official nested CV:
   blosum50 defaults   runs/r19_rmdup/h6/.../cv_results_xgb_blosum50_flat_20261114_004521.json
-  blosum50 tuned      runs/xgb_optuna_validation/..._xgblr0p02n5000_20261122_005810.json
+  blosum50 Optuna     runs/xgb_optuna_validation_full/..._xgblr0p0243566660238978n2472_20261130_184702.json
   hc_blosum50 defaults runs/xgb_hc_baseline/..._20261126_102808.json
-  hc_blosum50 tuned   runs/xgb_optuna_validation_hc/..._xgblr0p02n5000_20261126_104038.json
+  hc_blosum50 Optuna  runs/xgb_optuna_validation_full_hc/..._xgblr0p010746315653295528n4797_20261130_184704.json
 
 Statistical protocol (verbatim from 18_encodings_sweep_delong /
 15_padmode_significance, imported — not copied):
@@ -16,10 +18,10 @@ Statistical protocol (verbatim from 18_encodings_sweep_delong /
   * paired DeLong two-sided z on pooled OOF, Holm over ALL 3 comparisons
     (one family), brackets drawn only for Holm-significant pairs
 
-Emits (runs/xgb_tuning_final/):
+Emits (runs/xgb_tuning_joint/):
   plots/tuning_delong_comparison.png   4-bar padmode-style figure
   results/tuning_delong_pairs.tsv      the 3 DeLong tests
-  results/best_params_table.tsv        defaults vs tuned params, both arms
+  results/best_params_table.tsv       defaults vs Optuna params, both arms
 
 Usage:
   python src/investigation/48_xgb_optuna_delong.py [--out-dir DIR]
@@ -63,31 +65,45 @@ _spec19.loader.exec_module(d19)
 RUNS = {
     "blosum_def": PROJECT_ROOT / "runs" / "r19_rmdup" / "h6" / "models" / "flat"
                   / "cv_results_xgb_blosum50_flat_20261114_004521.json",
-    "blosum_tuned": PROJECT_ROOT / "runs" / "xgb_optuna_validation"
+    "blosum_tuned": PROJECT_ROOT / "runs" / "xgb_optuna_validation_full"
                     / "models" / "flat"
-                    / "cv_results_xgb_blosum50_flat_xgblr0p02n5000_20261122_005810.json",
+                    / "cv_results_xgb_blosum50_flat_xgblr0p0243566660238978n2472_20261130_184702.json",
     "hc_def": PROJECT_ROOT / "runs" / "xgb_hc_baseline" / "models" / "flat"
               / "cv_results_xgb_handcrafted_blosum50_flat_20261126_102808.json",
-    "hc_tuned": PROJECT_ROOT / "runs" / "xgb_optuna_validation_hc"
+    "hc_tuned": PROJECT_ROOT / "runs" / "xgb_optuna_validation_full_hc"
                 / "models" / "flat"
-                / "cv_results_xgb_handcrafted_blosum50_flat_xgblr0p02n5000_20261126_104038.json",
+                / "cv_results_xgb_handcrafted_blosum50_flat_xgblr0p010746315653295528n4797_20261130_184704.json",
 }
 BEST_PARAMS = {
-    "blosum": PROJECT_ROOT / "runs" / "xgb_optuna" / "best_params.json",
+    "blosum": PROJECT_ROOT / "runs" / "xgb_optuna" / "best_params_full.json",
     "hc": PROJECT_ROOT / "runs" / "xgb_optuna_handcrafted_blosum50"
-          / "best_params.json",
+          / "best_params_full.json",
 }
-# Holm family: tuned vs defaults per arm + cross-arm tuned pair
+# Holm family: Optuna vs defaults per arm + cross-arm Optuna pair
 # delta = auc_a - auc_b, so a is always the "first-mentioned" arm
 PAIRS = [
-    ("blosum50: tuned vs defaults", "blosum_tuned", "blosum_def"),
-    ("hc_blosum50: tuned vs defaults", "hc_tuned", "hc_def"),
-    ("tuned: hc vs blosum50", "hc_tuned", "blosum_tuned"),
+    ("blosum50: Optuna vs defaults", "blosum_tuned", "blosum_def"),
+    ("hc_blosum50: Optuna vs defaults", "hc_tuned", "hc_def"),
+    ("Optuna: hc vs blosum50", "hc_tuned", "blosum_tuned"),
 ]
-# param display order: the nine article parameters + n_estimators
+# param display order: the nine searched parameters + auto scale_pos_weight
 PARAM_ROWS = ["max_depth", "min_child_weight", "gamma", "subsample",
               "colsample_bytree", "reg_alpha", "reg_lambda",
               "learning_rate", "n_estimators", "scale_pos_weight"]
+# searched ranges (identical space for both arms; lr/n searched in the
+# joint 9-parameter study — no polish/two-phase rows in this table)
+RANGES = {
+    "max_depth": "3-10",
+    "min_child_weight": "1-30 (log)",
+    "gamma": "1e-8-5 (log)",
+    "subsample": "0.5-1.0",
+    "colsample_bytree": "0.5-1.0",
+    "reg_alpha": "1e-8-10 (log)",
+    "reg_lambda": "1e-3-100 (log)",
+    "learning_rate": "0.01-0.3 (log)",
+    "n_estimators": "200-5000 (log)",
+    "scale_pos_weight": "auto per fold (not searched)",
+}
 
 
 def load_all():
@@ -182,11 +198,12 @@ def fig_bars(data, rows, out_dir: Path):
 
     # caption lives OUTSIDE the figure: printed + caption.txt (thesis-ready)
     caption = (
-        "flank5_rmdup (19aa dedup, n=45,278); h6+pepcut1 split; XGB nested "
-        "CV, 6 outer buckets. Bars = pooled OOF AUC, error = SD of the 6 "
-        "outer-fold AUCs; paired DeLong on pooled OOF, Holm over 3 "
-        "comparisons; official nested-CV runs only (tuner-objective scores "
-        "excluded).")
+        "flank5_rmdup (19aa dedup, n=45,278); h6+pepcut1 split; joint "
+        "9-parameter Optuna search (TPE, 100 trials; learning rate and tree "
+        "count included in the space); XGB nested CV, 6 outer buckets. "
+        "Bars = pooled OOF AUC, error = SD of the 6 outer-fold AUCs; paired "
+        "DeLong on pooled OOF, Holm over 3 comparisons; official nested-CV "
+        "runs only (tuner-objective scores excluded).")
     for r in rows:
         if r["p_holm"] >= 0.05:
             caption += (f" NS: {r['pair']} (delta={r['delta']:+.4f}, "
@@ -223,22 +240,24 @@ def params_table(out_dir: Path, data):
             return f"{v:g}"
         return str(v)
 
-    header = ["param", "blosum50_defaults", "blosum50_tuned",
-              "hc_blosum50_defaults", "hc_blosum50_tuned"]
+    header = ["param", "searched range", "blosum50_defaults",
+              "blosum50_optuna", "hc_blosum50_defaults",
+              "hc_blosum50_optuna"]
     lines = [header]
     for p in PARAM_ROWS:
-        lines.append([p, fmt(defaults.get(p, "-")),
+        lines.append([p, RANGES.get(p, "-"),
+                      fmt(defaults.get(p, "-")),
                       fmt(tuned["blosum"].get(p, "-")),
                       fmt(defaults.get(p, "-")),
                       fmt(tuned["hc"].get(p, "-"))])
-    lines.append(["auc_roc (official)",
+    lines.append(["auc_roc (official)", "",
                   f"{data['blosum_def']['reported']:.4f}",
                   f"{data['blosum_tuned']['reported']:.4f}",
                   f"{data['hc_def']['reported']:.4f}",
                   f"{data['hc_tuned']['reported']:.4f}"])
-    lines.append(["cv_results source", data["blosum_def"]["file"],
-                  data["blosum_tuned"]["file"], data["hc_def"]["file"],
-                  data["hc_tuned"]["file"]])
+    lines.append(["cv_results source", "",
+                  data["blosum_def"]["file"], data["blosum_tuned"]["file"],
+                  data["hc_def"]["file"], data["hc_tuned"]["file"]])
 
     results_dir = out_dir / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -246,7 +265,7 @@ def params_table(out_dir: Path, data):
         for row in lines:
             fh.write("\t".join(row) + "\n")
 
-    widths = [max(len(r[i]) for r in lines[:-1]) for i in range(5)]
+    widths = [max(len(r[i]) for r in lines[:-1]) for i in range(6)]
     print("\n  " + "  ".join(h.ljust(w) for h, w in zip(header, widths)))
     print("  " + "-" * (sum(widths) + 8))
     for row in lines[1:-1]:
@@ -257,10 +276,10 @@ def params_table(out_dir: Path, data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("--out-dir", default=None,
-                    help="output root (default runs/xgb_tuning_final)")
+                    help="output root (default runs/xgb_tuning_joint)")
     args = ap.parse_args()
     out_dir = Path(args.out_dir) if args.out_dir else \
-        PROJECT_ROOT / "runs" / "xgb_tuning_final"
+        PROJECT_ROOT / "runs" / "xgb_tuning_joint"
 
     print("Loading runs + reconstructing pooled OOF ...")
     data, y = load_all()
