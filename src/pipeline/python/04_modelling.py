@@ -44,6 +44,7 @@ from config import (
     RANDOM_STATE, DEFAULT_MODEL, DEFAULT_FEATURE_SET,
     DEFAULT_VAR_EV,
     DEFAULT_DIMSELECT_N,
+    ALLELE,
     get_feature_cols, get_model_config,
     get_feature_set_config, get_feature_component,
     get_embedding_source, validate_config, validate_feature_set,
@@ -1559,6 +1560,17 @@ def parse_args():
              "smaller = stronger reg)",
     )
     parser.add_argument(
+        "--class-weights", type=str, default="auto",
+        choices=["auto", "none"],
+        help="Class-imbalance handling. 'auto' (DEFAULT) keeps the "
+             "registry config: XGB scale_pos_weight = neg/pos computed "
+             "per fold from y_train; LR/RF class_weight='balanced'. "
+             "'none' disables all class weighting (XGB weight 1.0, "
+             "LR/RF uniform) — ablation only. No resampling is done in "
+             "either mode: the negative set is externally matched and "
+             "must not be silently altered.",
+    )
+    parser.add_argument(
         "--xgb-params", type=str, default=None, dest="xgb_params",
         help="Override XGB params as JSON dict, e.g. "
              "'{\"learning_rate\": 0.05, \"n_estimators\": 2500}'. "
@@ -1606,6 +1618,22 @@ if __name__ == "__main__":
     model_cfg = get_model_config(model_key)
     feat_cfg = get_feature_set_config(features_key)
     validate_feature_set(feat_cfg)
+
+    # ── class-weight handling (a0101: 3,364 pos / 1,270 neg = 0.38:1,
+    # REVERSED vs 0201 — the imbalance handling must be an explicit,
+    # documented methods choice, never a silent resample) ──
+    if args.class_weights == "none":
+        model_cfg = dict(model_cfg)
+        model_cfg["params"] = dict(model_cfg["params"])
+        if "class_weight" in model_cfg["params"]:
+            model_cfg["params"]["class_weight"] = None   # LR/RF: uniform
+        if model_cfg.get("scale_pos_weight") == "auto":
+            model_cfg.pop("scale_pos_weight")            # XGB: default 1.0
+        print("  [CLI OVERRIDE] class weights DISABLED "
+              "(--class-weights none; XGB weight 1.0, LR/RF uniform)")
+    else:
+        print("  Class weights: auto (XGB scale_pos_weight = neg/pos "
+              "per fold; LR/RF class_weight='balanced'; no resampling)")
 
     # ── top-n resolution: 'default' -> supervised selection budget ──
     if args.top_n == "default":
@@ -1736,6 +1764,13 @@ if __name__ == "__main__":
         else:
             run_tag += "_xgbcustom"
 
+    # ── Allele prefix (task-4 run-tag scheme): a0101-trained models
+    # share the models/ + runs/ trees with 0201 — the 'a0101_' prefix
+    # makes every artifact name (pickles, artifacts, feature_names.json,
+    # cv_results) unambiguous. No 0201 run_tag starts with 'a0101_'.
+    if ALLELE == "hla_a0101":
+        run_tag = f"a0101_{run_tag}"
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     # Namespace all run outputs by PCA experiment so flat/flat_raw batches
     # never mix (logs, cv_results, pickles). Baselines run with the
@@ -1753,6 +1788,22 @@ if __name__ == "__main__":
     LOG_PATH = log_dir / f"04_modelling_{run_tag}_log_{timestamp}.txt"
     os.makedirs(log_dir, exist_ok=True)
     os.makedirs(model_dir, exist_ok=True)
+
+    # ── Refuse-overwrite guard ──
+    # Campaign --out-root mode reuses a directory across submissions and
+    # the per-model pickles + {run_tag}_feature_names.json inside it are
+    # NOT timestamped — a same-tag resubmission would silently clobber a
+    # finished run's models. Hard-refuse instead (external replay via
+    # 14_predict_external depends on these pickles staying intact).
+    existing_pkls = sorted(model_dir.glob(f"{run_tag}_outer*_inner*.pkl"))
+    if existing_pkls:
+        print(f"FATAL: {len(existing_pkls)} model pickles for run_tag "
+              f"'{run_tag}' already exist in\n       {model_dir}\n"
+              f"       (first: {existing_pkls[0].name}).\n"
+              "       Refusing to overwrite — use a different --out-root "
+              "or run_tag,\n       or move the existing run first.")
+        sys.exit(1)
+
     logger = Logger(str(LOG_PATH))
     sys.stdout = logger
 

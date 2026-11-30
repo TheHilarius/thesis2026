@@ -499,6 +499,11 @@ def main():
     t0 = time.time()
 
     if args.dataset == "a0101" and config.ALLELE != "hla_a0101":
+        # TODO (reverse external scoring, DEFERRED): once a0101-TRAINED
+        # models exist (a0101_*-prefixed run_tags), add a reverse mode
+        # (--dataset a0201_external or similar) that scores them on the
+        # foldless 0201 external view. This refusal stays for a0101
+        # data: models trained on a0101 must never score a0101.
         sys.exit(
             "FATAL: THESIS_ALLELE is unset/hla0201 — the a0101 dataset "
             "is scored with THESIS_ALLELE=hla_a0101 (the external set "
@@ -654,7 +659,11 @@ def main():
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     if args.dataset == "a0101":
-        pred_path = out_dir / f"{args.run_tag}_external_predictions.csv"
+        # timestamped: never clobbers earlier a0101 scorings (e.g. the
+        # 0201->a0101 transfer result xgb_blosum50_flat_* in this dir);
+        # previously the bare run_tag name silently overwrote them.
+        pred_path = out_dir / (
+            f"{args.run_tag}_external_predictions_{timestamp}.csv")
         out = df[[c for c in ("peptide", "uniprot_id", "start", "end",
                                config.LABEL_COL) if c in df.columns]].copy()
     else:
@@ -669,7 +678,8 @@ def main():
     out.to_csv(pred_path, index=False)
     print(f"\nPredictions saved: {pred_path}")
 
-    metrics_path = (out_dir / f"{args.run_tag}_external_metrics.json"
+    metrics_path = (out_dir / f"{args.run_tag}_external_metrics_"
+                                f"{timestamp}.json"
                     if args.dataset == "a0101" else
                     out_dir / f"assarsson_{args.run_tag}_metrics_"
                               f"{timestamp}.json")

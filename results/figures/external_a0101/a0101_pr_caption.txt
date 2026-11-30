@@ -1,0 +1,1 @@
+Precision-recall for the same ensemble predictions. AUPRC 0.806 against a random-classifier baseline of 0.726 (dashed; the a0101 set is 72.6% presented) — apparent precision is mostly class balance, the ROC gain above chance is the discrimination actually transferred.

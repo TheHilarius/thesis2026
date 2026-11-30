@@ -1,0 +1,1 @@
+a0101 external validation (n=4634: 3364 presented / 1270 non-presented; no retraining, threshold-free). Ensemble (mean of 30 nested-CV inner models) AUROC 0.612; grey band = individual models (0.597 ± 0.011). Dotted diagonal = chance.

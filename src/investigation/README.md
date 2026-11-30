@@ -195,6 +195,13 @@ Exploratory, diagnostic, and one-off analysis scripts supporting the MHC-I antig
 **How** — `pad_row = pad_mask.any(axis=1)` (any-pad — differs from 09's informative mask); reconstruct out-of-fold probability vectors via fold scatter; pad/real/global ROC-AUC + pad PR-AUC; pairwise |Δprob| stats between modes; label checks vs H5.
 **Notes** — CWD-dependent output. Generic `--json-dir`/`--pattern` could subsume `09_padmode`'s grid, but `09_padmode` stays purpose-built (flat grid, both toolkits) — both kept.
 
+### `49_a0101_external_plots.py`
+**Purpose** — Thesis figures for the HLA-A*01:01 external validation: the 30 XGB+BLOSUM50 nested-CV inner models from `runs/r19_rmdup/h6/models/flat` (run-tag `xgb_blosum50_flat`) scored with no retraining on the a0101 set by `14_predict_external.py`. Four standalone panels (one LaTeX figure each): ROC + per-model band, PR + prevalence baseline, score distributions with thresholds, per-model AUC spread by outer fold.
+**Input** — `data/processed/hla_a0101/predictions/xgb_blosum50_flat_external_{metrics.json,predictions.csv}` (copied from hub1, identical layout).
+**Output** — `results/figures/external_a0101/`: `a0101_{roc,pr,score_dist,per_model_auc}.png` + one `caption.txt` each (caption outside the figure, 44_/45_ convention). Ensemble AUROC recomputed from the CSV and hard-checked against the JSON before plotting.
+**How** — Pure numpy ROC/PR (no sklearn); Mann-Whitney AUROC with tie-averaged ranks.
+**Notes** — AUPRC 0.806 is shown against the 0.726 prevalence baseline, not quoted alone. `11_`–`48_` predate this entry and are not yet indexed here (known drift, see overnight reports).
+
 ### `plot_padmode_data_compare.py`
 **Purpose** — 11-bar held-out AUC-ROC figure for the data-comparison grid: sparse one-hot AA, BLOSUM50, BLOSUM50+engineered, 4 ESM-C pad modes, 4 ESM-IF pad modes.
 **Input** — `--tsv`: aggregate TSV from `extract_model_metrics.py` (e.g. `runs/<...>/results/model_matrix_*.tsv`; needs `model_key`, `feature_set`, metric column).

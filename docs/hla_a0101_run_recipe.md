@@ -152,6 +152,54 @@ THESIS_ALLELE=hla_a0101 python 14_predict_external.py \
 `14_predict_external.py` refuses to run without `THESIS_ALLELE=hla_a0101`
 (the external set must never be scored with models trained on it).
 
+NOTE (2026-11-30): 14's a0101 outputs are now TIMESTAMPED
+(`{run_tag}_external_{predictions,metrics}_<timestamp>.*`) — rescoring
+with the same run-tag can no longer clobber earlier results.
+
+### Stage D — TRAINING on the a0101 allele (0101 models)
+
+Same nested-CV protocol as the 0201 campaigns (5-fold CV + held-out
+bucket, RANDOM_STATE=42, greedy cluster balance), robust context split
+c=6 + pepcut1 — the same scheme as the 0201 h6 protocol.
+
+```bash
+# 14. Build the folds file (writes the MARKED name 04_modelling reads):
+THESIS_ALLELE=hla_a0101 env_esmc_server/bin/python \
+  src/pipeline/python/01_datasplit.py --group-by context --hamming-cutoff 6
+#     OUT data/processed/hla_a0101/df_all_with_folds_updated_h6_pepcut1.csv
+#     (leakage validators run hard; folds 0..5, bucket 5 = held-out)
+
+# 15. Keep the canonical copy byte-identical (03_prepare_embeddings
+#     reads this name when it later builds the a0101 prepared H5):
+cp data/processed/hla_a0101/df_all_with_folds_updated_h6_pepcut1.csv \
+   data/processed/hla_a0101/df_all_with_folds.csv
+
+# 16. Submit training (CPU; class weights default auto:
+#     XGB scale_pos_weight = neg/pos per fold, LR/RF class_weight
+#     'balanced'; NO resampling in any mode):
+bash src/run/run_train_a0101_slurm.sh --submit                 # xgb + blosum50
+bash src/run/run_train_a0101_slurm.sh --submit --model rf --features handcrafted
+bash src/run/run_train_a0101_slurm.sh --submit --class-weights none   # ablation
+#     OUT runs/a0101_baseline/{models,logs}/flat/ — run-tags are
+#         a0101_-prefixed (a0101_xgb_blosum50_flat), so nothing can
+#         collide with the 0201 pickles; 04 hard-refuses if same-tag
+#         pickles already exist (campaign dirs are reused).
+#     Receipts: logs/training_a0101/a0101_train_<jobid>.out/.err with
+#         artifact checks (30 pickles + 30 artifacts + feature_names.json
+#         + cv_results JSON).
+```
+
+Embedding feature sets for a0101 (emb_* keys) additionally need the raw
+a0101 H5s (GPU embed tools with `--csv data/processed/hla_a0101/df_all.csv
+--out-dir data/processed/hla_a0101/embeddings/`) and a 03 run BEFORE
+training — the submit wrapper refuses them until that build session is
+done. CSV-only sets train immediately.
+
+DEFERRED: reverse external scoring (0101-trained models scored on the
+foldless 0201 view) — 14_predict_external still refuses the hla0201
+edition; a reverse-mode flag is a deliberate later change (TODO marker
+at the refusal site).
+
 ## Artifacts requirement
 
 `04_modelling.py` saves `{run_tag}_outer{i}_inner{j}_artifacts.pkl` next to

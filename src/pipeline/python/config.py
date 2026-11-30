@@ -38,9 +38,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 # encoding CSVs, embedding H5 dirs, figures) to data/processed/hla_a0101/
 # (spec: docs/python_allele_support_plan.md). Unset/"" = hla0201 legacy
 # flat paths — byte-identical behavior (same guard pattern as
-# THESIS_VARIANT). hla_a0101 is the external-validation allele:
-#   - it has NO CV folds (SPLIT_DATA_PATH aliases RAW_DATA_PATH;
-#     03_prepare_embeddings adds a dummy fold column for schema compat)
+# THESIS_VARIANT). hla_a0101 is dual-mode:
+#   - TRAINING: real CV folds at hla_a0101/df_all_with_folds.csv (built
+#     by 01_datasplit.py; same 5+held-out bucket scheme as 0201 via
+#     N_CV_FOLDS/RANDOM_STATE). 03/04 pick it up through
+#     SPLIT_DATA_PATH automatically.
+#   - EXTERNAL scoring: 14_predict_external reads RAW_DATA_PATH
+#     (hla_a0101/df_all.csv, foldless) directly — unaffected by SPLIT.
 #   - it must never combine with THESIS_VARIANT filename suffixes — the
 #     env var is forced off below (the external allele is its own
 #     dataset dimension)
@@ -84,10 +88,15 @@ FIGURES_DIR = (PROJECT_ROOT / "results" / "figures" / "models_hla_a0101"
                PROJECT_ROOT / "results" / "figures" / "models")
 
 RAW_DATA_PATH = _variant(_allele(DATA_DIR / "df_all.csv"))
-# External-validation allele has no CV folds — split aliases the raw file
-# (03_prepare_embeddings inserts a dummy fold column for schema compat).
-SPLIT_DATA_PATH = (RAW_DATA_PATH if ALLELE == "hla_a0101"
-                   else _variant(_allele(DATA_DIR / "df_all_with_folds.csv")))
+# Both alleles resolve the split from the same expression — hla_a0101
+# folds live at data/processed/hla_a0101/df_all_with_folds.csv (built by
+# 01_datasplit.py under THESIS_ALLELE=hla_a0101, robust context c=6 +
+# pepcut1, same scheme as the 0201 h6 protocol). External scoring is
+# unaffected: 14_predict_external reads RAW_DATA_PATH, never SPLIT.
+# The former external-only alias (SPLIT = RAW for hla_a0101) made
+# 01_datasplit's canonical output point AT df_all.csv — it is removed so
+# a split run can never overwrite the external dataset.
+SPLIT_DATA_PATH = _variant(_allele(DATA_DIR / "df_all_with_folds.csv"))
 
 # Alternate CSVs with encoded positional AA columns
 # df_<enc>.csv: peptide+label keys + encoded cols only (used by modelling)
@@ -1357,7 +1366,7 @@ def validate_config():
 
     print(f"[OK] Config validated: {N_CV_FOLDS}-fold CV + 1 held-out = {N_BUCKETS} buckets")
     print(f"     Allele:        {ALLELE} "
-          f"({'external-validation edition — no CV folds' if ALLELE == 'hla_a0101' else 'legacy'})")
+          f"({'dual-mode: training (SPLIT folds file) + external scoring (RAW)' if ALLELE == 'hla_a0101' else 'legacy'})")
     print(f"     Project root:  {PROJECT_ROOT}")
     print(f"     Data dir:      {DATA_DIR}")
     print(f"     Embedding dir: {EMBEDDING_DIR}")

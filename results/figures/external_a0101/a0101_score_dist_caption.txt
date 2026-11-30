@@ -1,0 +1,1 @@
+Heavy distribution overlap explains the weak thresholded metrics: at t=0.5 accuracy 0.62, MCC 0.13, specificity 0.47; the Youden-optimal threshold (0.718) trades sensitivity for specificity (MCC 0.15). No threshold separates the classes — the signal is only in ranking.

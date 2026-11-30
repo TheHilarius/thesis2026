@@ -1,0 +1,1 @@
+All 30 inner models score 0.597 ± 0.011 (min 0.577, max 0.620) — the A*02:01 → A*01:01 transfer deficit is consistent across the whole nested-CV ensemble, not driven by one fold. Black ticks = per-fold means; dotted line = chance.
