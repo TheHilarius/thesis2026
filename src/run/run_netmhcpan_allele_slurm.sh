@@ -22,7 +22,7 @@
 #     sbatch --export=ALL src/run/run_netmhcpan_allele_slurm.sh
 # NMPAN_DIR is only needed if netMHCpan is not on the compute node's
 # default PATH (batch shells do not source your login-shell PATH).
-# Valid tags: hla_a0101 hla_a0301 hla_a2402 hla_a2902 hla_a3001
+# Valid tags: hla_a0101 hla_a0207 hla_a0301 hla_a2402 hla_a2902 hla_a3001
 #             hla_b0702 hla_b0801 hla_b1501 hla_b2705 hla_b4402 hla_b5701
 #
 # Inputs:
@@ -42,7 +42,7 @@ cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 # ── Allele resolution ───────────────────────────────────────────────────────
 ALLELE_TAG="${ALLELE_TAG:-}"
 case "${ALLELE_TAG}" in
-    hla_a0101|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
+    hla_a0101|hla_a0207|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
     hla_b0702|hla_b0801|hla_b1501|hla_b2705|hla_b4402|hla_b5701) ;;
     *) echo "[FATAL] ALLELE_TAG not set or invalid: '${ALLELE_TAG}'"
        echo "        Resubmit with e.g. ALLELE_TAG=hla_a0301 sbatch --export=ALL $0"
