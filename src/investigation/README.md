@@ -61,6 +61,13 @@ Exploratory, diagnostic, and one-off analysis scripts supporting the MHC-I antig
 **How** — 8×5 difference matrix = mean(label 1) − mean(label 0) per state×region column; `ggseqlogo(method="custom")` with custom color scheme (helix blues, strand reds, turn/bend greens, coil grey).
 **Notes** — No significance tests — descriptive only; pair with `09_numeric_feature_analysis.R` Fisher/logit results. Missing columns only `warning()` → silent zeros possible. `functions.R` setwd gotcha.
 
+### `12_sequence_logos.R`
+**Purpose** — Sequence logo set for presented vs not-presented peptides: differential logo (PPM₁ − PPM₀), per-class bits logos, per-fold differential stability QC.
+**Input** — `data/processed/df_all_with_folds.csv` by default (29-col 0201 window). Args: `--data` (any folds CSV with `label` + `N*/P*/C*` window columns — flank depth auto-detected, a0101 flank5 19-col works), `--prefix` (output filename prefix, default `""` = exact 0201 names), `--allele` (tag prepended to titles).
+**Output** — `results/figures/logo/`: `[prefix]differential_logo_<L>mer.png`, `[prefix]logo_presented_<L>mer.png`, `[prefix]logo_not_presented_<L>mer.png`, `[prefix]differential_logo_by_fold.png` (only if a `fold` column exists); `…_trim5.png` slide variant only when window > 19 cols.
+**How** — PPM per column with per-column NA drop (math verbatim from script 10 sec. 6); `ggseqlogo(method="custom")` for differential, `method="bits"` for per-class; window columns auto-detected from column names (N descending → peptide → C ascending).
+**Notes** — a0101 run (2026-11-30): `--data data/processed/hla_a0101/df_all_with_folds.csv --prefix a0101_ --allele "HLA-A*01:01"` → 4 PNGs `a0101_*_19mer` + fold panel; motif check confirms A\*01:01 anchors (P2 T/S, P3 D/E, P9 Y) vs A\*02:01 (P2 hydrophobic, P9 V/L). `functions.R` setwd gotcha. Multi-line `Rscript -e` from WSL→Windows fails silently — use a temp `.R` file for ad-hoc checks.
+
 ---
 
 ## Data & structure audits (Python, 6)
@@ -330,6 +337,7 @@ R analyses:
 | `09_numeric_feature_analysis.R` | Yes | Yes (user `olive`, Windows R, repo root) |
 | `10_categorical_residue_analysis.R` | Yes | Yes (same caveat; 2 subdirs must pre-exist) |
 | `11_structural_preference_logo.R` | Yes | Yes (same caveat) |
+| `12_sequence_logos.R` | Yes (0201 default; a0101 folds CSV local) | Yes — `--data/--prefix/--allele` args for new alleles |
 | `02_datasplit_analysis.py` | Yes | Yes |
 | `29_build_cluster_map.py` | Yes | Yes |
 | `30_plot_fold_audit.py` | Yes (needs 02 + 29 outputs) | Yes |
