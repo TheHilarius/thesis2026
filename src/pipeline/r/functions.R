@@ -1646,8 +1646,12 @@ matrix_encode_position <- function(df, pos_col, mat) {
 
 # ── Allele switch (paths + labels only, no logic change) ───────────────────
 # Each allele run reads ONLY its own FASTA (separated files, no union).
-# 0201 helpers return the legacy flat strings byte-identical.
-ALLELE_TAGS <- c("hla0201", "hla_a0101")
+# 0201 helpers return the legacy flat strings byte-identical; every other
+# tag derives its paths from the tag itself (hla_a0301 -> HLA-A03:01,
+# data/processed/hla_a0301/, data/raw/fasta/hla_a0301_positives_only.fasta).
+ALLELE_TAGS <- c("hla0201", "hla_a0101", "hla_a0301", "hla_a2402", "hla_a2902",
+                 "hla_a3001", "hla_b0702", "hla_b0801", "hla_b1501", "hla_b2705",
+                 "hla_b4402", "hla_b5701")
 
 parse_allele_arg <- function() {
   # Runners (run_pipeline.R) set ALLELE_TAG for sourced steps; direct
@@ -1659,37 +1663,42 @@ parse_allele_arg <- function() {
 }
 
 PROCESSED_PREFIX_FOR <- function(allele) {
-  if (allele == "hla0201") "data/processed/" else "data/processed/hla_a0101/"
+  if (allele == "hla0201") "data/processed/" else paste0("data/processed/", allele, "/")
 }
 
 pp <- function(f, allele) paste0(PROCESSED_PREFIX_FOR(allele), f)
 
 FIGURE_DIR_FOR <- function(allele) {
-  if (allele == "hla0201") "results/figures/netmhcpan/" else "results/figures/netmhcpan_hla_a0101/"
+  if (allele == "hla0201") "results/figures/netmhcpan/" else paste0("results/figures/netmhcpan_", allele, "/")
 }
 
 HLA_FOR <- function(allele) {
-  if (allele == "hla0201") "HLA-A02:01" else "HLA-A01:01"
+  # netMHCpan allele string: hla_a0301 -> HLA-A03:01
+  if (allele == "hla0201") return("HLA-A02:01")
+  t <- sub("^hla_", "", allele)
+  sprintf("HLA-%s%s:%s", toupper(substr(t, 1, 1)), substr(t, 2, 3), substr(t, 4, 5))
 }
 
 HLA_PLOT_FOR <- function(allele) {
-  if (allele == "hla0201") "HLA-A*02:01" else "HLA-A*01:01"
+  if (allele == "hla0201") return("HLA-A*02:01")
+  t <- sub("^hla_", "", allele)
+  sprintf("HLA-%s*%s:%s", toupper(substr(t, 1, 1)), substr(t, 2, 3), substr(t, 4, 5))
 }
 
 FASTA_FOR <- function(allele) {
-  if (allele == "hla0201") "data/raw/fasta/combined_positives_only.fasta" else "data/raw/fasta/hla_a0101_positives_only.fasta"
+  if (allele == "hla0201") "data/raw/fasta/combined_positives_only.fasta" else paste0("data/raw/fasta/", allele, "_positives_only.fasta")
 }
 
 NETMHCPAN_DIR_FOR <- function(allele) {
-  if (allele == "hla0201") "data/processed/netmhcpan/" else "data/processed/hla_a0101/netmhcpan/"
+  if (allele == "hla0201") "data/processed/netmhcpan/" else paste0("data/processed/", allele, "/netmhcpan/")
 }
 
 POS_ALL_FOR <- function(allele) {
-  if (allele == "hla0201") "data/processed/pos_EL_all_epitopes_hla0201.csv" else pp("pos_EL_all_epitopes_hla_a0101.csv", allele)
+  if (allele == "hla0201") "data/processed/pos_EL_all_epitopes_hla0201.csv" else pp(paste0("pos_EL_all_epitopes_", allele, ".csv"), allele)
 }
 
 POS9_FOR <- function(allele) {
-  if (allele == "hla0201") "data/processed/pos_EL_9mers_epitopes_hla0201.csv" else pp("pos_EL_9mers_epitopes_hla_a0101.csv", allele)
+  if (allele == "hla0201") "data/processed/pos_EL_9mers_epitopes_hla0201.csv" else pp(paste0("pos_EL_9mers_epitopes_", allele, ".csv"), allele)
 }
 
 STAGES_FOR <- function(allele) {

@@ -3,29 +3,21 @@
   set_working_directory()
 
   # ── Allele switch (required arg, no silent default) ──────────────────────
-  # Usage: Rscript src/pipeline/r/02_load_iedb_data.R [hla0201|hla_a0101]
+  # Usage: Rscript src/pipeline/r/02_load_iedb_data.R [hla0201|hla_a0101|hla_a0301|...]
   # No arg = hla0201 (legacy call preserved byte-identical).
   # Cleaning logic below untouched — same exact code per allele.
   args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) == 0) {
-    ALLELE_TAG <- "hla0201"
-  } else {
-    ALLELE_TAG <- match.arg(args[1], c("hla0201", "hla_a0101"))
-  }
+  ALLELE_TAG <- if (length(args) == 0) "hla0201" else match.arg(args[1], ALLELE_TAGS)
 
   IEDB_RAW <- if (ALLELE_TAG == "hla0201")
     "data/raw/iedb_200K_EL_epitopes.csv" else
-    "data/raw/mhc_ligand_table_export_HLA-A0101.csv"
+    paste0("data/raw/mhc_ligand_table_export_HLA-",
+           toupper(sub("^hla_", "", ALLELE_TAG)), ".csv")
 
-  OUT_POS <- if (ALLELE_TAG == "hla0201")
-    "data/processed/pos_EL_all_epitopes_hla0201.csv" else
-    "data/processed/hla_a0101/pos_EL_all_epitopes_hla_a0101.csv"
+  OUT_POS    <- POS_ALL_FOR(ALLELE_TAG)
+  OUT_STAGES <- STAGES_FOR(ALLELE_TAG)
 
-  OUT_STAGES <- if (ALLELE_TAG == "hla0201")
-    "data/processed/iedb_stage_counts.csv" else
-    "data/processed/hla_a0101/iedb_stage_counts.csv"
-
-  if (ALLELE_TAG == "hla_a0101") dir.create("data/processed/hla_a0101", recursive = TRUE, showWarnings = FALSE)
+  if (ALLELE_TAG != "hla0201") dir.create(PROCESSED_PREFIX_FOR(ALLELE_TAG), recursive = TRUE, showWarnings = FALSE)
 
   cat("=== Allele:", ALLELE_TAG, "===\n")
   cat("=== STEP 1: Loading Raw IEDB Data ===\n")
@@ -107,7 +99,8 @@
     cat("Next step: run python src/fetch/fetch_uniprot_fastas.py\n")
   } else {
     cat("Next step: python3 src/fetch/fetch_uniprot_fastas.py \\\n",
-        "  --input-csv data/processed/hla_a0101/pos_EL_all_epitopes_hla_a0101.csv \\\n",
-        "  --output-fasta data/raw/fasta/hla_a0101_full_length.fasta \\\n",
-        "  --positives-fasta data/raw/fasta/hla_a0101_positives_only.fasta\n")
+        "  --input-csv ", OUT_POS, " \\\n",
+        "  --output-fasta data/raw/fasta/", ALLELE_TAG, "_full_length.fasta \\\n",
+        "  --positives-fasta data/raw/fasta/", ALLELE_TAG, "_positives_only.fasta\n",
+        sep = "")
   }
