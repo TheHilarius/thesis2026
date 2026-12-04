@@ -4,10 +4,11 @@ Score an external-validation dataset with models trained on the legacy
 HLA-A*02:01 pipeline — NO retraining.
 
 Datasets (--dataset):
-  a0101     (default) The HLA-A*01:01 external allele set
-            (THESIS_ALLELE=hla_a0101 edition). Reads
-            data/processed/hla_a0101/df_all.csv + the per-encoding CSVs
-            produced by the external-allele R chain.
+  a0101     (default) The external allele set — the THESIS_ALLELE
+            edition (hla_a0101, or any non-0201 tag: hla_a0207,
+            hla_b0702, ...). Reads data/processed/<allele>/df_all.csv +
+            the per-encoding CSVs produced by the external-allele R
+            chain.
   assarsson           The Assarsson external set (07_external_eval's
             data, replayed through fold artifacts). Reads
             data/processed/df_assarsson.csv (meta) +
@@ -27,9 +28,10 @@ the external data, transformed through each fold's pipeline, predicted,
 and the probabilities averaged across all inner models (same ensemble
 logic as 04_modelling's predict_with_averaging).
 
-Allele switch (env, a0101 dataset only — same pattern as
+Allele switch (env, external-allele dataset — same pattern as
 THESIS_VARIANT):
-  THESIS_ALLELE=hla_a0101 python 14_predict_external.py ...   # external set
+  THESIS_ALLELE=hla_a0101 python 14_predict_external.py ...   # a0101 set
+  THESIS_ALLELE=hla_b0702 python 14_predict_external.py ...   # b0702 set
   unset / hla0201                                            # refused
 
 Prerequisites (a0101):
@@ -101,8 +103,9 @@ def parse_args():
                     "trained legacy models (no retraining)")
     p.add_argument("--dataset", default="a0101",
                    choices=["a0101", "assarsson"],
-                   help="External dataset to score (default: a0101, the "
-                        "THESIS_ALLELE=hla_a0101 edition)")
+                   help="External dataset to score (default: a0101 — the "
+                        "THESIS_ALLELE external-allele edition, e.g. "
+                        "THESIS_ALLELE=hla_a0101 / hla_b0702 / ... )")
     p.add_argument("--run-tag", required=True,
                    help="Exact run-tag prefix of the saved models, e.g. "
                         "'xgb_blosum50_flat' — files "
@@ -199,23 +202,23 @@ def check_prereqs_a0101(feat_cfg, model_dir, run_tag):
     if not config.RAW_DATA_PATH.exists():
         missing.append(
             (str(config.RAW_DATA_PATH),
-             "Rscript src/pipeline/r/07_alpha_fold_features.R hla_a0101 "
-             "(or the full chain: Rscript src/pipeline/r/run_pipeline.R "
-             "hla_a0101)"))
+             f"Rscript src/pipeline/r/07_alpha_fold_features.R {config.ALLELE} "
+             f"(or the full chain: Rscript src/pipeline/r/run_pipeline.R "
+             f"{config.ALLELE})"))
     csv_comps, emb_comps = M.resolve_components(feat_cfg)
     for comp in csv_comps:
         csv_path = comp.get("csv_path")
         if csv_path is not None and not Path(csv_path).exists():
             missing.append(
                 (str(csv_path),
-                 "Rscript src/pipeline/r/08_aa_encoding.R hla_a0101"))
+                 f"Rscript src/pipeline/r/08_aa_encoding.R {config.ALLELE}"))
     for comp in emb_comps:
         emb_key = comp["embedding_key"]
         prepared = config.get_embedding_source(emb_key)["prepared_path"]
         if not Path(prepared).exists():
             missing.append(
                 (str(prepared),
-                 f"THESIS_ALLELE=hla_a0101 python 03_prepare_embeddings.py "
+                 f"THESIS_ALLELE={config.ALLELE} python 03_prepare_embeddings.py "
                  f"--embedding {emb_key}"))
     fn_path = model_dir / f"{run_tag}_feature_names.json"
     if not fn_path.exists():
@@ -498,16 +501,23 @@ def main():
     args = parse_args()
     t0 = time.time()
 
-    if args.dataset == "a0101" and config.ALLELE != "hla_a0101":
-        # TODO (reverse external scoring, DEFERRED): once a0101-TRAINED
-        # models exist (a0101_*-prefixed run_tags), add a reverse mode
-        # (--dataset a0201_external or similar) that scores them on the
-        # foldless 0201 external view. This refusal stays for a0101
-        # data: models trained on a0101 must never score a0101.
+    if args.dataset == "a0101" and config.ALLELE == "hla0201":
         sys.exit(
-            "FATAL: THESIS_ALLELE is unset/hla0201 — the a0101 dataset "
-            "is scored with THESIS_ALLELE=hla_a0101 (the external set "
-            "must never be scored with models trained on it)."
+            "FATAL: THESIS_ALLELE is unset/hla0201 — the external allele "
+            "dataset is scored with THESIS_ALLELE=<non-0201 tag> (the "
+            "external set must never be scored with models trained on it)."
+        )
+    # Never self-score: models trained on THIS allele carry its run-tag
+    # prefix (a0101_*, b0702_*); 0201-trained tags are unprefixed. TODO
+    # (reverse external scoring, DEFERRED): a reverse mode scoring
+    # allele-trained models on the foldless 0201 view stays deliberate
+    # later work — this guard blocks the accidental self-scoring case.
+    if args.dataset == "a0101" and args.run_tag.startswith(
+            f"{config.ALLELE[4:]}_"):
+        sys.exit(
+            f"FATAL: run-tag '{args.run_tag}' was trained on "
+            f"{config.ALLELE} — models trained on the scored allele can "
+            f"never score it. Pick a model from another allele's campaign."
         )
 
     config.validate_config()
