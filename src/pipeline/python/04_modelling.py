@@ -1764,12 +1764,13 @@ if __name__ == "__main__":
         else:
             run_tag += "_xgbcustom"
 
-    # ── Allele prefix (task-4 run-tag scheme): a0101-trained models
-    # share the models/ + runs/ trees with 0201 — the 'a0101_' prefix
-    # makes every artifact name (pickles, artifacts, feature_names.json,
-    # cv_results) unambiguous. No 0201 run_tag starts with 'a0101_'.
-    if ALLELE == "hla_a0101":
-        run_tag = f"a0101_{run_tag}"
+    # ── Allele prefix (task-4 run-tag scheme): non-0201 models
+    # share the models/ + runs/ trees with 0201 — the '<allele>_' prefix
+    # (hla_a0101 -> 'a0101_') makes every artifact name (pickles,
+    # artifacts, feature_names.json, cv_results) unambiguous. No 0201
+    # run_tag starts with 'a0101_'.
+    if ALLELE != "hla0201":
+        run_tag = f"{ALLELE[4:]}_{run_tag}"
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     # Namespace all run outputs by PCA experiment so flat/flat_raw batches

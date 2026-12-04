@@ -6,8 +6,8 @@ set_working_directory()
 # ── Allele switch (paths only; all logic below untouched) ──────────────────
 # Usage: Rscript src/pipeline/r/06_netsurfp_protein_features.R [hla0201|hla_a0101]
 ALLELE_TAG <- parse_allele_arg()
-NSP3_FIG_DIR <- if (ALLELE_TAG == "hla0201") "results/figures/netsurfp3/" else "results/figures/netsurfp3_hla_a0101/"
-NSP3_LOG_DIR <- if (ALLELE_TAG == "hla0201") "results/logs/netsurfp3/" else "results/logs/netsurfp3_hla_a0101/"
+NSP3_FIG_DIR <- if (ALLELE_TAG == "hla0201") "results/figures/netsurfp3/" else paste0("results/figures/netsurfp3_", ALLELE_TAG, "/")
+NSP3_LOG_DIR <- if (ALLELE_TAG == "hla0201") "results/logs/netsurfp3/" else paste0("results/logs/netsurfp3_", ALLELE_TAG, "/")
 dir.create(NSP3_FIG_DIR, recursive = TRUE, showWarnings = FALSE)
 dir.create(NSP3_LOG_DIR, recursive = TRUE, showWarnings = FALSE)
 cat("=== Allele:", ALLELE_TAG, "===\n")

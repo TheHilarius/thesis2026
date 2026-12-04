@@ -51,10 +51,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 # Shared, allele-independent (never redirected): models/, logs/,
 # data/processed/structures/, data/processed/nsp3/.
 ALLELE = os.environ.get("THESIS_ALLELE") or "hla0201"
-if ALLELE not in ("hla0201", "hla_a0101"):
+# Keep in sync with ALLELE_TAGS in src/pipeline/r/functions.R.
+if ALLELE not in ("hla0201", "hla_a0101", "hla_a0207", "hla_a0301",
+                  "hla_a2402", "hla_a2902", "hla_a3001", "hla_b0702",
+                  "hla_b0801", "hla_b1501", "hla_b2705", "hla_b4402",
+                  "hla_b5701"):
     raise ValueError(f"Unknown THESIS_ALLELE '{ALLELE}' "
-                     f"(expected hla0201 or hla_a0101)")
-if ALLELE == "hla_a0101":
+                     f"(expected hla0201 or an hla_aXXXX/hla_bXXXX tag)")
+if ALLELE != "hla0201":
     os.environ["THESIS_VARIANT"] = ""
 
 
@@ -83,9 +87,9 @@ ALLELE_DATA_DIR = DATA_DIR if ALLELE == "hla0201" else DATA_DIR / ALLELE
 
 LOG_DIR = PROJECT_ROOT / "logs"        # shared (read-only for the external allele)
 MODEL_DIR = PROJECT_ROOT / "models"   # shared (read-only for the external allele)
-FIGURES_DIR = (PROJECT_ROOT / "results" / "figures" / "models_hla_a0101"
-               if ALLELE == "hla_a0101" else
-               PROJECT_ROOT / "results" / "figures" / "models")
+FIGURES_DIR = (PROJECT_ROOT / "results" / "figures" / "models"
+               if ALLELE == "hla0201" else
+               PROJECT_ROOT / "results" / "figures" / f"models_{ALLELE}")
 
 RAW_DATA_PATH = _variant(_allele(DATA_DIR / "df_all.csv"))
 # Both alleles resolve the split from the same expression — hla_a0101

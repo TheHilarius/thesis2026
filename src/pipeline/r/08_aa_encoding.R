@@ -20,13 +20,41 @@ POSITION_COLS <- c(
 
 # Allele anchor residues for the sanity checks (P2-P9 anchor map):
 #   0201: P2 L/M, P9 V/L   |   0101: P2 V/I/T/M, P9 D/E/Y
+#   New alleles (2026-12-04): standard supertype motifs — P2 = anchor
+#   pocket-2 preference, P9 = C-terminal anchor preference.
 ANCHOR_MAP <- list(
   hla0201   = list(label = "HLA-A*02:01",
                    p2 = c("L", "M"), p9 = c("V", "L")),
   hla_a0101 = list(label = "HLA-A*01:01",
-                   p2 = c("V", "I", "T", "M"), p9 = c("D", "E", "Y"))
+                   p2 = c("V", "I", "T", "M"), p9 = c("D", "E", "Y")),
+  hla_a0207 = list(label = "HLA-A*02:07",
+                   p2 = c("L", "M", "I", "V"), p9 = c("V", "L", "I")),
+  hla_a0301 = list(label = "HLA-A*03:01",
+                   p2 = c("T", "V", "I"), p9 = c("K", "R")),
+  hla_a2402 = list(label = "HLA-A*24:02",
+                   p2 = c("Y", "F"), p9 = c("F", "L", "I")),
+  hla_a2902 = list(label = "HLA-A*29:02",
+                   p2 = c("Y", "F"), p9 = c("F", "L", "I")),
+  hla_a3001 = list(label = "HLA-A*30:01",
+                   p2 = c("T", "V", "I"), p9 = c("K", "R")),
+  hla_b0702 = list(label = "HLA-B*07:02",
+                   p2 = c("P"), p9 = c("L", "M", "F")),
+  hla_b0801 = list(label = "HLA-B*08:01",
+                   p2 = c("P", "R"), p9 = c("L")),
+  hla_b1501 = list(label = "HLA-B*15:01",
+                   p2 = c("Q", "P", "A"), p9 = c("F", "Y", "I", "L")),
+  hla_b2705 = list(label = "HLA-B*27:05",
+                   p2 = c("R"), p9 = c("F", "Y", "L")),
+  hla_b4402 = list(label = "HLA-B*44:02",
+                   p2 = c("E", "D"), p9 = c("F", "Y", "V", "I")),
+  hla_b5701 = list(label = "HLA-B*57:01",
+                   p2 = c("A", "S", "T"), p9 = c("F", "W", "Y"))
 )
 ANCH <- ANCHOR_MAP[[ALLELE_TAG]]
+if (is.null(ANCH)) {
+  stop("No ANCHOR_MAP entry for '", ALLELE_TAG,
+       "' — add p2/p9 anchors in 08_aa_encoding.R before running.")
+}
 
 # AA_ORDER (with X) comes from functions.R
 
