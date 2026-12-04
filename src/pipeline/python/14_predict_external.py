@@ -32,7 +32,9 @@ Allele switch (env, external-allele dataset — same pattern as
 THESIS_VARIANT):
   THESIS_ALLELE=hla_a0101 python 14_predict_external.py ...   # a0101 set
   THESIS_ALLELE=hla_b0702 python 14_predict_external.py ...   # b0702 set
-  unset / hla0201                                            # refused
+  REVERSE (a0201 dataset): THESIS_ALLELE unset/hla0201 + an
+  allele-PREFIXED --run-tag (e.g. b0702_xgb_blosum50_flat);
+  unprefixed 0201-trained tags are refused (never self-score).
 
 Prerequisites (a0101):
   - external-allele R chain done
@@ -63,6 +65,12 @@ Usage:
     python 14_predict_external.py --dataset assarsson \\
         --model-dir <dir> --run-tag xgb_blosum50_flat \\
         --model xgb --features blosum50
+
+    # REVERSE (a0201 dataset with an allele-trained model; unprefixed
+    # 0201 run-tags are refused — models never score their own data):
+    python 14_predict_external.py \\
+        --model-dir runs/b0702_baseline/models/flat \\
+        --run-tag b0702_xgb_blosum50_flat --model xgb --features blosum50
 """
 
 import sys
@@ -78,6 +86,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix, roc_auc_score, roc_curve
+
+# ── Reverse-mode prefixes: run-tag prefixes of models trained on a
+# non-0201 allele (04_modelling prefixes run_tags with ALLELE[4:]).
+# Keep in sync with ALLELE_TAGS in src/pipeline/r/functions.R and the
+# THESIS_ALLELE allowlist in config.py. 0201-trained tags are UNPREFIXED
+# and can never score the a0201 dataset.
+REVERSE_ALLELE_PREFIXES = (
+    "a0101", "a0207", "a0301", "a2402", "a2902", "a3001",
+    "b0702", "b0801", "b1501", "b2705", "b4402", "b5701",
+)
 
 # ── Config: same folder's config.py (allele-aware via THESIS_ALLELE) ─────────
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -501,24 +519,29 @@ def main():
     args = parse_args()
     t0 = time.time()
 
-    if args.dataset == "a0101" and config.ALLELE == "hla0201":
-        sys.exit(
-            "FATAL: THESIS_ALLELE is unset/hla0201 — the external allele "
-            "dataset is scored with THESIS_ALLELE=<non-0201 tag> (the "
-            "external set must never be scored with models trained on it)."
-        )
-    # Never self-score: models trained on THIS allele carry its run-tag
-    # prefix (a0101_*, b0702_*); 0201-trained tags are unprefixed. TODO
-    # (reverse external scoring, DEFERRED): a reverse mode scoring
-    # allele-trained models on the foldless 0201 view stays deliberate
-    # later work — this guard blocks the accidental self-scoring case.
-    if args.dataset == "a0101" and args.run_tag.startswith(
-            f"{config.ALLELE[4:]}_"):
-        sys.exit(
-            f"FATAL: run-tag '{args.run_tag}' was trained on "
-            f"{config.ALLELE} — models trained on the scored allele can "
-            f"never score it. Pick a model from another allele's campaign."
-        )
+    if args.dataset == "a0101":
+        if config.ALLELE == "hla0201":
+            # REVERSE mode (a0201 dataset): allowed ONLY with models
+            # trained on ANOTHER allele — their run-tags carry an allele
+            # prefix (a0101_*, b0702_*). 0201-trained tags are unprefixed
+            # and must never score their own training data.
+            _prefix = args.run_tag.split("_", 1)[0]
+            if _prefix not in REVERSE_ALLELE_PREFIXES:
+                sys.exit(
+                    f"FATAL: reverse external scoring (the a0201 dataset) "
+                    f"requires an allele-prefixed run-tag from another "
+                    f"allele's campaign, got '{args.run_tag}'. Valid "
+                    f"prefixes: {', '.join(REVERSE_ALLELE_PREFIXES)}."
+                )
+        elif args.run_tag.startswith(f"{config.ALLELE[4:]}_"):
+            # Never self-score: models trained on THIS allele carry its
+            # run-tag prefix; 0201-trained tags are unprefixed and score
+            # other alleles freely.
+            sys.exit(
+                f"FATAL: run-tag '{args.run_tag}' was trained on "
+                f"{config.ALLELE} — models trained on the scored allele can "
+                f"never score it. Pick a model from another allele's campaign."
+            )
 
     config.validate_config()
 
