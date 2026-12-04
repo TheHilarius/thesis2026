@@ -1,0 +1,1 @@
+Model choice on the original 29-mer dataset (n = 46,617, duplicate windows kept, canonical split): pooled out-of-fold CV-AUC for four models and two encodings, mean +/- outer-fold SD. Stars are DeLong tests of XGBoost vs each simpler model, Holm-corrected within encoding (all ***). XGBoost with BLOSUM50 (AUC 0.763) is taken forward.

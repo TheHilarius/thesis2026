@@ -55,10 +55,10 @@ RESULTS = CAMPAIGN / "results"
 
 # model key, display label, colour (padmode palette: grey / red / blue / tint)
 MODELS = [
-    ("xgb",            "XGBoost",              "#BBBBBB"),
-    ("rf",             "Random forest",        "#EE6677"),
-    ("lr_l2",          "LR (L2)",              "#4477AA"),
-    ("lr_elasticnet",  "LR (elastic net)",     "#88CCEE"),
+    ("xgb",            "XGBoost",                           "#BBBBBB"),
+    ("rf",             "Random forest",                     "#EE6677"),
+    ("lr_l2",          "Logistic regression (L2)",           "#4477AA"),
+    ("lr_elasticnet",  "Logistic regression (elastic net)",  "#88CCEE"),
 ]
 ENCODINGS = ["sparse", "blosum50"]
 ENC_LABEL = {"sparse": "One-hot (sparse)", "blosum50": "BLOSUM50"}
@@ -155,15 +155,18 @@ def plot_bars(arms, delong_rows):
 def plot_roc(arms, fold_vec, y):
     for enc in ENCODINGS:
         fig, ax = plt.subplots(figsize=(7.2, 5.6))
+        title_enc = "BLOSUM50" if enc == "blosum50" else "one-hot"
         for model, lbl, c in MODELS:
             m = arms[(model, enc)]
             fpr, tpr, _ = roc_curve(y, m["probs"])
-            ax.plot(fpr, tpr, color=c, lw=1.6,
-                    label=f"{lbl} (AUC={m['auc']:.3f})")
+            # dashes on the top-drawn LR keep the coincident pair readable
+            ls = "--" if model == "lr_elasticnet" else "-"
+            ax.plot(fpr, tpr, color=c, ls=ls, lw=2.2,
+                    label=f"{lbl} [AUC {m['auc']:.3f}]")
         ax.plot([0, 1], [0, 1], ls="--", color="#888888", lw=0.9)
         ax.set_xlabel("False positive rate")
         ax.set_ylabel("True positive rate")
-        ax.set_title(f"ROC — {ENC_LABEL[enc]}, 29mer (n=46,617)")
+        ax.set_title(f"ROC curves for four candidate models ({title_enc})")
         ax.grid(alpha=0.3)
         ax.legend(fontsize=9.5, loc="lower right", frameon=False)
         fig.tight_layout()
