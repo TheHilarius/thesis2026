@@ -87,11 +87,11 @@ Exploratory, diagnostic, and one-off analysis scripts supporting the MHC-I antig
 **Notes** — 2026-11-05 build: 44,504 peptides → 43,164 clusters (97.4% singletons, largest 14 peptides), zero cross-fold clusters — saved split is homology-clean.
 
 ### `30_plot_fold_audit.py`
-**Purpose** — Visualize Analysis A results: (1) point-range panels of observed per-fold stats vs cluster-preserving null 95% whiskers (red = OUTLIER); (2) per-fold homology-cluster size distributions (log-y).
-**Input** — `results/tables/fold_audit_cluster.csv` (from `02`), `data/processed/cluster_map_peptide.csv` (from `29`).
-**Output** — `results/figures/fold_audit/fold_audit_intervals.png`, `cluster_size_dist.png`.
-**How** — Matplotlib (Agg); CV folds only for plot 1 (held-out has no null, shown in plot 2 legend as "held-out").
-**Notes** — First render 2026-11-06: 0 OUTLIER cells; fold 0 observed largest-share sits at null upper edge; size-14 cluster lives in fold 1.
+**Purpose** — Visualize Analysis A results: (1) point-range panels of observed per-bucket stats vs cluster-preserving permutation-null 95% whiskers — ALL 6 buckets: CV folds blue with whiskers, held-out black observed-only (its clusters never entered the CV re-deal, so no null exists); (2) per-bucket homology-cluster size distributions (log-y, held-out included).
+**Input** — any `fold_audit_*.csv` (from `02`) + the matching cluster map (from `29`); e.g. `results/tables/fold_audit_cluster.csv` + `data/processed/cluster_map_peptide.csv` (h1), `runs/r19_rmdup/results/fold_audit_context_h6_pepcut1.csv` + `data/processed/cluster_map_context_h6_pepcut1.csv` (h6+pepcut1).
+**Output** — `<outdir>/<prefix>fold_audit_intervals.png`, `<prefix>cluster_size_dist.png`; report pair `results/figures/fold_audit/{h1_,h6_pepcut1_}*.png`.
+**How** — Matplotlib (Agg); one point color, no outlier highlighting, no value annotations; figure legend: blue = observed (CV folds), whisker = 95% permutation-null interval, black = held-out (observed only); CLI `--prefix`, `--tag-label` (suptitle qualifier), `--skip-cluster-dist`; held-out mean_cl_size/largest_share are NaN in the audit CSV → empty panel slots.
+**Notes** — 2026-12-04 restyle: 6 buckets (held-out observed-only), red OUTLIER coloring + value annotations removed. First render 2026-11-06: 0 OUTLIER cells; fold 0 largest-share at null upper edge; size-14 cluster in fold 1.
 
 ### `41_flank_duplicate_leakage_audit.py`
 **Purpose** — Read-only thesis-discussion audit: (A) duplicate 9-mers across proteins — flank identity, all-pos/all-neg/mixed label composition, fold containment; (B) mechanism of identical-flank mixed-label groups (annotation artifact vs sequence conflict); (C) flank-context leakage across folds (split uses peptide Hamming ≤1 only, flanks ignored) — exact flank-pair / one-sided n_flank / c_flank overlap, held-out-vs-train overlap, Hamming distances of cross-fold flank-sharing pairs.

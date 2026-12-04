@@ -3,21 +3,28 @@
 30_plot_fold_audit.py
 Visualize fold-difficulty audit results (Analysis A).
 
-Plot 1 -- point-range panels: per CV fold, observed stat (point) vs
-  cluster-preserving permutation null 95% interval (whisker).
-  Red = outside null (OUTLIER), blue = inside. Held-out has no null
-  and is excluded.
+Plot 1 -- point-range panels: ALL 6 buckets (5 CV folds + held-out).
+  CV folds: observed stat (blue point) vs cluster-preserving
+  permutation-null 95% interval (whisker). The held-out bucket has NO
+  null (its clusters never entered the CV re-deal) and is shown
+  observed-only: black point, no whisker, no verdict. One point color,
+  no outlier highlighting, no value annotations.
 Plot 2 -- cluster-size distribution per fold: counts of homology clusters
-  by size (1..max), log-y, one curve per fold. Shows whether any fold
-  hoards the large homology blocks.
+  by size (1..max), log-y, one curve per fold (held-out included).
+  Shows whether any fold hoards the large homology blocks.
 
 Usage:
     python src/investigation/30_plot_fold_audit.py
-    python src/investigation/30_plot_fold_audit.py --outdir results/figures/fold_audit
+    python src/investigation/30_plot_fold_audit.py \
+        --audit runs/r19_rmdup/results/fold_audit_context_h6_pepcut1.csv \
+        --cmap data/processed/cluster_map_context_h6_pepcut1.csv \
+        --outdir results/figures/fold_audit --prefix h6_pepcut1_ \
+        --tag-label "robust 3-rule split, h6+pepcut1"
 
-Inputs:
-    results/tables/fold_audit_cluster.csv  (from 02_datasplit_analysis.py)
-    data/processed/cluster_map_peptide.csv  (from 29_build_cluster_map.py)
+Inputs (any fold_audit_*.csv from 02_datasplit_analysis.py + the
+matching cluster map from 29_build_cluster_map.py):
+    results/tables/fold_audit_cluster.csv
+    data/processed/cluster_map_peptide.csv
 """
 
 import argparse
@@ -33,6 +40,7 @@ if PIPELINE_DIR not in sys.path:
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 
@@ -53,54 +61,72 @@ STAT_LABELS = {
     "largest_share": "Largest-cluster share (%)",
 }
 
-OK_COLOR = "#2a6fb0"
-BAD_COLOR = "#d62728"
+OK_COLOR = "#2a6fb0"   # CV-fold observed points
+HO_COLOR = "#222222"   # held-out observed point (no null -> no whisker)
 
 
-def plot_intervals(audit_df, out_path):
-    cv = audit_df[audit_df["fold"] != HELD_OUT_INDEX].copy()
-    folds = sorted(cv["fold"].unique())
+def plot_intervals(audit_df, out_path, tag_label=""):
+    """
+    Point-range panels for ALL 6 buckets: observed stat (point) vs
+    cluster-preserving permutation-null 95% interval (whisker).
+    CV folds get whiskers; the held-out bucket has NO null (its
+    clusters never entered the CV re-deal) and is drawn observed-only:
+    black point, no whisker, no verdict.
+    """
+    folds = sorted(audit_df["fold"].unique())
+    x = np.arange(len(folds))
+    is_ho = np.array([f == HELD_OUT_INDEX for f in folds])
+    xlabels = ["held-out" if ho else f"fold {f}"
+               for f, ho in zip(folds, is_ho)]
 
-    fig, axes = plt.subplots(2, 3, figsize=(13, 7), sharex=True)
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.5), sharex=True)
     for ax, stat in zip(axes.flat, STAT_ORDER):
-        sub = cv[cv["stat"] == stat].set_index("fold").loc[folds]
+        sub = (audit_df[audit_df["stat"] == stat]
+               .set_index("fold").reindex(folds))
         obs = sub["observed"].to_numpy(dtype=float)
         lo = sub["null_lo"].to_numpy(dtype=float)
         hi = sub["null_hi"].to_numpy(dtype=float)
-        is_out = (sub["flag"].to_numpy() != "ok")
-        colors = [BAD_COLOR if o else OK_COLOR for o in is_out]
 
-        x = np.arange(len(folds))
-        # Outlier cells have observed outside [lo, hi]; clip so the
-        # whisker collapses on that side (red point outside whisker).
-        ax.errorbar(x, obs,
-                    yerr=[np.clip(obs - lo, 0, None),
-                          np.clip(hi - obs, 0, None)],
+        # Whiskers only where a null exists (CV folds; held-out: NaN).
+        # Observed outside [lo, hi] clips to 0 so the whisker collapses
+        # on that side and the point sits beyond the cap.
+        has_null = np.isfinite(lo) & np.isfinite(hi) & np.isfinite(obs)
+        ax.errorbar(x[has_null], obs[has_null],
+                    yerr=[np.clip(obs[has_null] - lo[has_null], 0, None),
+                          np.clip(hi[has_null] - obs[has_null], 0, None)],
                     fmt="o", ecolor="grey", elinewidth=1.5, capsize=4,
                     zorder=1)
-        ax.scatter(x, obs, c=colors, s=60, zorder=2)
-        # Label outlier points with their observed value
-        for xi, o, out in zip(x, obs, is_out):
-            if out:
-                ax.annotate(f"{o:g}", (xi, o), fontsize=8, color=BAD_COLOR,
-                            ha="center", va="bottom", xytext=(0, 6),
-                            textcoords="offset points")
+        # Observed points: CV blue, held-out black. NaN observed
+        # (held-out mean_cl_size / largest_share) leaves the slot empty.
+        cv_mask = ~is_ho & np.isfinite(obs)
+        ho_mask = is_ho & np.isfinite(obs)
+        ax.scatter(x[cv_mask], obs[cv_mask], c=OK_COLOR, s=60, zorder=2)
+        ax.scatter(x[ho_mask], obs[ho_mask], c=HO_COLOR, s=60, zorder=2)
         ax.set_xticks(x)
-        ax.set_xticklabels([f"fold {f}" for f in folds])
+        ax.set_xticklabels(xlabels)
         ax.set_title(STAT_LABELS[stat])
         # Y-range must include the observed points, not just the null
-        # whiskers -- outlier points outside the null otherwise fall
-        # off-axis (e.g. largest_share fold 0 far above null hi).
+        # whiskers -- points outside the null otherwise fall off-axis.
         v_lo = min(np.nanmin(lo), np.nanmin(obs))
         v_hi = max(np.nanmax(hi), np.nanmax(obs))
         span = v_hi - v_lo
         if span > 0 and np.isfinite(span):
             ax.set_ylim(v_lo - 0.15 * span, v_hi + 0.15 * span)
 
-    n_out = int((cv["flag"] != "ok").sum())
-    fig.suptitle(f"Fold-difficulty audit: observed vs cluster-preserving null "
-                 f"(95% whiskers, {n_out} OUTLIER cells)")
-    fig.tight_layout()
+    tag = f" ({tag_label})" if tag_label else ""
+    fig.suptitle(f"Fold-difficulty audit{tag}: observed vs "
+                 f"cluster-preserving permutation null (95% whiskers)")
+    fig.tight_layout(rect=(0, 0.10, 1, 0.95))
+    handles = [
+        Line2D([], [], ls="", marker="o", color=OK_COLOR, markersize=7,
+               label="observed (CV folds)"),
+        Line2D([], [], ls="-", color="grey", marker="|", markersize=11,
+               markeredgewidth=1.5, label="95% permutation-null interval"),
+        Line2D([], [], ls="", marker="o", color=HO_COLOR, markersize=7,
+               label="held-out (observed only, no null)"),
+    ]
+    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=9,
+               frameon=False)
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
     return str(out_path)
@@ -140,10 +166,18 @@ def main():
                          "to <run-root>/plots/<audit-stem-minus-fold_audit_>")
     ap.add_argument("--outdir", default=None,
                     help="override the derived output directory")
+    ap.add_argument("--prefix", default="",
+                    help="output filename prefix, e.g. 'h1_' or 'h6_pepcut1_' "
+                         "(report naming: <prefix>fold_audit_intervals.png)")
+    ap.add_argument("--tag-label", default=None,
+                    help="qualifier in the suptitle, e.g. "
+                         "'robust 3-rule split, h6+pepcut1'")
+    ap.add_argument("--skip-cluster-dist", action="store_true",
+                    help="render only the intervals plot (plot 2 needs "
+                         "the cluster map)")
     a = ap.parse_args()
 
     audit_df = pd.read_csv(a.audit)
-    cmap_df = pd.read_csv(a.cmap)
 
     if a.outdir:
         outdir = Path(a.outdir)
@@ -154,9 +188,14 @@ def main():
             else Path(a.run_root) / "plots" / "fold_audit"
     outdir.mkdir(parents=True, exist_ok=True)
 
-    p1 = plot_intervals(audit_df, outdir / "fold_audit_intervals.png")
+    p1 = plot_intervals(audit_df,
+                        outdir / f"{a.prefix}fold_audit_intervals.png",
+                        tag_label=a.tag_label or "")
     print(f"  wrote {p1}")
-    p2 = plot_cluster_sizes(cmap_df, outdir / "cluster_size_dist.png")
+    if a.skip_cluster_dist:
+        return
+    cmap_df = pd.read_csv(a.cmap)
+    p2 = plot_cluster_sizes(cmap_df, outdir / f"{a.prefix}cluster_size_dist.png")
     print(f"  wrote {p2}")
 
 
