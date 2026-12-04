@@ -513,15 +513,21 @@ def report_fold_difficulty_audit(df, cmap, n_perm=1000, seed=42):
                                 "flag": flag})
 
     # -- Held-out, observed only --
+    # All six stats from the cluster map, same definitions as the CV
+    # folds; the permutation null above never sees held-out clusters,
+    # so these stay observed-only (no interval, no flag).
     ho = df[df[FOLD_COL] == HELD_OUT_INDEX]
     ho_upep = ho[PEPTIDE_COL].nunique()
     ho_pos = int((ho[LABEL_COL] == 1).sum())
+    ho_clusters = cmap[cmap["fold"] == HELD_OUT_INDEX].drop_duplicates("cluster_id")
     ho_stats = {"rows": float(len(ho)),
                 "pos_pct": ho_pos / len(ho) * 100 if len(ho) else float("nan"),
                 "dup_frac": 1.0 - ho_upep / len(ho) if len(ho) else float("nan"),
-                "n_clusters": float(cmap[cmap["fold"] == HELD_OUT_INDEX]
-                                     ["cluster_id"].nunique()),
-                "mean_cl_size": float("nan"), "largest_share": float("nan")}
+                "n_clusters": float(len(ho_clusters)),
+                "mean_cl_size": (ho_clusters["cluster_size"].sum() / len(ho_clusters)
+                                 if len(ho_clusters) else float("nan")),
+                "largest_share": (ho_clusters["cluster_rows"].max() / len(ho) * 100
+                                  if len(ho_clusters) and len(ho) else float("nan"))}
     for s in stat_names:
         out_records.append({"fold": HELD_OUT_INDEX, "role": "Held-out",
                             "stat": s, "observed": ho_stats[s],
@@ -530,7 +536,9 @@ def report_fold_difficulty_audit(df, cmap, n_perm=1000, seed=42):
     print(f"\n  Held-out fold {HELD_OUT_INDEX} (observed only, excluded from null): "
           f"rows={len(ho)}, pos%={ho_stats['pos_pct']:.1f}, "
           f"dup_frac={ho_stats['dup_frac']:.3f}, "
-          f"n_clusters={ho_stats['n_clusters']:.0f}")
+          f"n_clusters={ho_stats['n_clusters']:.0f}, "
+          f"mean_cl_size={ho_stats['mean_cl_size']:.4f}, "
+          f"largest_share={ho_stats['largest_share']:.4f}%")
 
     # -- Save --
     audit_df = pd.DataFrame(out_records)
