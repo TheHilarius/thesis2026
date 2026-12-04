@@ -9,7 +9,9 @@ Grid: rows = trained allele (model), columns = scored dataset allele.
                   cv_summary.auc_roc.mean) — a model never appears in
                   its own column as an external score (14 refuses it)
   - off-diagonal = external ensemble AUC (external_metrics_*.json ->
-                  metrics.auc_roc), newest timestamp per cell
+                  metrics.auc_roc), newest timestamp per cell; Optuna-
+                  tuned run-tags (_xgblr...) are EXCLUDED by default
+                  (def-only policy; --include-tuned opts back in)
 
 Sources (all under --root):
   data/processed/hla_<T>/predictions/*_external_metrics_*.json
@@ -66,7 +68,11 @@ def newest_by_cell(cells):
     return best
 
 
-def read_external(root):
+def read_external(root, include_tuned=False):
+    """Scan external metrics JSONs. By default Optuna-tuned run-tags
+    (04_modelling's tuned naming carries the '_xgblr' marker) are
+    EXCLUDED — the matrix policy is all-default models, matching the
+    pre-Optuna a0201 baseline row. --include-tuned opts back in."""
     cells = {}
     patterns = [
         os.path.join(root, "data", "processed", "hla_*", "predictions",
@@ -83,6 +89,8 @@ def read_external(root):
                     d = json.load(f)
             except (OSError, json.JSONDecodeError):
                 continue
+            if not include_tuned and "xgblr" in d["run_tag"]:
+                continue  # Optuna-tuned model — def-only policy
             m = model_allele(d["run_tag"])
             dataset = d["edition"]
             if m not in ALLELES or dataset not in ALLELES or m == dataset:
@@ -144,12 +152,16 @@ def main():
     ap.add_argument("--root", default=REPO, help="repo root (default: script's repo)")
     ap.add_argument("--out-dir", default=None,
                     help="output dir (default: <root>/results/tables)")
+    ap.add_argument("--include-tuned", action="store_true",
+                    help="also accept Optuna-tuned run-tags (_xgblr...); "
+                         "default excludes them (def-only comparison "
+                         "policy)")
     args = ap.parse_args()
     root = args.root
     out_dir = args.out_dir or os.path.join(root, "results", "tables")
     os.makedirs(out_dir, exist_ok=True)
 
-    ext = read_external(root)
+    ext = read_external(root, include_tuned=args.include_tuned)
     diag = read_home_cv(root)
 
     cells = {m: {} for m in ALLELES}
