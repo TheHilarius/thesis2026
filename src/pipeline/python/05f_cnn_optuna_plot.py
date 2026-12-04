@@ -406,8 +406,8 @@ def main():
     fig_rank(studies)
     stab = fig_stability()
 
-    best = max((t for s in studies for t in completed(s)),
-               key=lambda t: t.value, default=None)
+    best_s, best = max(((s, t) for s in studies for t in completed(s)),
+                       key=lambda x: x[1].value, default=(None, None))
     summary = {
         "model": MODEL, "features": FEATURES, "study_db": args.study_db,
         "n_studies": len(studies),
@@ -416,7 +416,7 @@ def main():
         "importance_mean": imp,
         "best_inner_auc": best.value if best else None,
         "best_params": best.params if best else None,
-        "best_study": best.study_name() if best else None,
+        "best_study": best_s.study_name if best_s else None,
         "nested_refit": stab,
     }
     (RUN_DIR / "optuna_summary.json").write_text(json.dumps(summary, indent=2))

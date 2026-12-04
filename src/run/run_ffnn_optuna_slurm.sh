@@ -77,7 +77,12 @@ if [[ "${1:-}" == "--submit" ]]; then
         --export=ALL,MODE=tune,TRIALS="$TRIALS_PER_JOB",FEATURES="$FEATURES",VARIANT="$VARIANT" \
         "$0" | awk '{print $4}')
     echo "refit job (waits for array ${JOB_ARRAY}): multi-seed winner refits + nested summary + plots"
+    # --array=0 on the command line overrides the #SBATCH --array=0-5
+    # header: without it the refit ran 6 identical times (ffnn refit
+    # 297611, Nov 30) — once per array task, all racing on the same
+    # output files.
     sbatch --job-name="ffnn_opt_refit" --time="${REFIT_HOURS}:00:00" \
+        --array=0 \
         --output="$OUT_ROOT/logs/slurm/refit_%j.out" \
         --error="$OUT_ROOT/logs/slurm/refit_%j.err" \
         --export=ALL,MODE=refit,FEATURES="$FEATURES",VARIANT="$VARIANT" \

@@ -317,7 +317,28 @@ def run_tune(args):
     callbacks = [MaxTrialsCallback(args.max_trials,
                                    states=(TrialState.COMPLETE,))] \
         if args.max_trials else []
-    study.optimize(objective, n_trials=n_trials, callbacks=callbacks)
+
+    # The NFS-backed sqlite study.db can hiccup mid-trial (killed outer
+    # 0/1/3 of the CNN campaign on Nov 30 with StorageInternalError):
+    # reopen the study and run what's left of this worker's trial budget
+    # instead of dying.
+    remaining = n_trials
+    for attempt in range(1, 11):
+        n_before = len(study.trials)
+        try:
+            study.optimize(objective, n_trials=remaining, callbacks=callbacks)
+            break
+        except (SQLOperationalError,
+                optuna.exceptions.StorageInternalError) as e:
+            study = open_study(run_dir, study_name, args.seed)
+            remaining = max(0, remaining - (len(study.trials) - n_before))
+            print(f"  [storage hiccup {attempt}/10] {e}; {remaining} of "
+                  f"{n_trials} trials left; retry in 60s")
+            if remaining == 0:
+                break
+            time.sleep(60)
+    else:
+        raise SystemExit("study.db storage kept failing — giving up")
 
     tag = "smoke" if args.smoke else "tuned"
     df_t = study.trials_dataframe()
