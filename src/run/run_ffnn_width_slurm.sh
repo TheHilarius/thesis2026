@@ -106,7 +106,7 @@ else
     fi
     W="${WIDTHS_LIST[$IDX]}"
     echo "Array task ${IDX}: model=${MODEL} width=${W} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}' out=${OUT}"
-    nvidia-smi --query-gpu=memory.used,memory.free --format=csv
+    nvidia-smi --query-gpu=memory.used,memory.free --format=csv || true
     python src/pipeline/python/06a_ffnn_modelling.py \
         --model "$MODEL" \
         --features "$FEAT" \

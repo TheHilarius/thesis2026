@@ -115,7 +115,7 @@ else
     fi
     CH="${CHANNELS_LIST[$IDX]}"
     echo "Array task ${IDX}: model=${MODEL} channels=${CH} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}' out=${OUT}"
-    nvidia-smi --query-gpu=memory.used,memory.free --format=csv
+    nvidia-smi --query-gpu=memory.used,memory.free --format=csv || true
     python src/pipeline/python/05a_cnn_modelling.py \
         --model "$MODEL" \
         --features "$FEAT" \
