@@ -39,13 +39,13 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from config import DEFAULT_SPLIT_PATH, FOLD_COL, LABEL_COL, PROJECT_ROOT  # noqa: E402
-
 SRC_DIR = Path(__file__).resolve().parent
 PIPELINE_DIR = SRC_DIR.parent / "pipeline" / "python"
 for p in (str(SRC_DIR), str(PIPELINE_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
+
+from config import DEFAULT_SPLIT_PATH, FOLD_COL, LABEL_COL, PROJECT_ROOT  # noqa: E402
 
 # ── proven stats: reuse 18_encodings_sweep_delong (reconstruct/delong/holm) ──
 _spec = importlib.util.spec_from_file_location(
