@@ -27,6 +27,7 @@ Usage:
     python 05a_cnn_modelling.py --model cnn_simple --features emb_esmc300m_win_padtoken
     python 05a_cnn_modelling.py --model cnn_2layer --features emb_esmif_eos_bos_repeat
     python 05a_cnn_modelling.py --model cnn_simple_k7 --channels 64  (channel sweep override)
+    python 05a_cnn_modelling.py --model cnn_2layer_k19_k13 --channels 8x64  (per-layer pair override)
 
 Pooling is naive GAP over all L slots (L=29 full, L=19 flank5; no pad mask).
 
@@ -48,6 +49,7 @@ if SRC_DIR not in sys.path:
 import argparse
 import csv
 import json
+import re
 import subprocess
 import time
 from datetime import datetime
@@ -236,11 +238,24 @@ def parse_args():
                      help="nested (DEFAULT): 6 outer x 5 inner = 30 models, outer-test = avg of "
                           "5 inner models (mirrors 04_modelling); flat: legacy 6-model loop, "
                           "early-stop val == test (smoke/legacy only)")
-    p.add_argument("--channels", type=int, default=None,
-                   help="Override registry channels for channel sweeps; "
-                        "recorded in run_tag as _cC and in the results JSON")
+    p.add_argument("--channels", default=None,
+                   help="Override registry channels: single int (e.g. 64) or a "
+                        "per-layer pair C1xC2 for cnn_2layer models (e.g. 8x64); "
+                        "recorded in run_tag as _cC / _cC1xC2 and in the results JSON")
     p.add_argument("--out-root", default=None, help="Campaign folder (mirrors 04 --out-root)")
-    return p.parse_args()
+    args = p.parse_args()
+    if args.channels is not None:
+        # --channels: single int, or per-layer pair "C1xC2" (2-layer sweeps)
+        raw = str(args.channels).strip().lower()
+        pair = re.fullmatch(r"(\d+)x(\d+)", raw)
+        if pair:
+            args.channels = (int(pair.group(1)), int(pair.group(2)))
+        else:
+            try:
+                args.channels = int(raw)
+            except ValueError:
+                p.error(f"--channels must be a single int or a C1xC2 pair, got {raw!r}")
+    return args
 
 
 if __name__ == "__main__":
@@ -250,7 +265,9 @@ if __name__ == "__main__":
     validate_feature_set(feat_cfg)
     cnn_cfg = get_cnn_config(args.model)
     eff_params = dict(cnn_cfg["params"])  # copy: registry dict stays untouched
-    if args.channels is not None:
+    if isinstance(args.channels, tuple):
+        eff_params["channels"], eff_params["channels2"] = args.channels
+    elif args.channels is not None:
         eff_params["channels"] = args.channels
 
     # Emb-only v1: exactly one embedding_windows component
@@ -275,7 +292,10 @@ if __name__ == "__main__":
         window = int(f.attrs.get("window", 29))
 
     run_tag = f"{args.model}_{args.features}_cnn"
-    if args.channels is not None:
+    if isinstance(args.channels, tuple):
+        # file separation per (C1, C2) -- all 16 grid tasks get unique tags
+        run_tag = f"{args.model}_c{args.channels[0]}x{args.channels[1]}_{args.features}_cnn"
+    elif args.channels is not None:
         run_tag = f"{args.model}_c{args.channels}_{args.features}_cnn"  # file separation per C
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     if args.out_root and args.out_root != ".":
@@ -417,7 +437,9 @@ if __name__ == "__main__":
 
     curves_csv = plot_dir / f"learning_curves_{run_tag}_{ts}.csv"
     write_curves_csv(curves_csv, curves)
-    model_desc = args.model if args.channels is None else f"{args.model} C={args.channels}"
+    chan_desc = (f"{args.channels[0]}x{args.channels[1]}"
+                 if isinstance(args.channels, tuple) else args.channels)
+    model_desc = args.model if args.channels is None else f"{args.model} C={chan_desc}"
     meta = {"title": f"{cnn_cfg['display_name']} + {feat_cfg['display_name']} "
                      f"({model_desc}, {args.features})",
             "buckets": bucket_stats}

@@ -189,16 +189,23 @@ class TwoLayerCNN(nn.Module):
     Same naive GAP as SimpleCNN. Layer 2 can compare a
     peptide trigram against flanking trigrams; still translation
     equivariant, so no explicit peptide-vs-context position signal.
+
+    Per-layer widths: channels (conv1) and channels2 (conv2); the GAP +
+    linear head reads channels2 features. channels2=None keeps the
+    legacy single-width behavior (both convs share `channels`), so all
+    existing registry entries are unchanged.
     """
 
-    def __init__(self, in_channels, channels=32, kernel1=17, kernel2=17, dropout=0.0):
+    def __init__(self, in_channels, channels=32, channels2=None, kernel1=17, kernel2=17, dropout=0.0):
         super().__init__()
+        if channels2 is None:
+            channels2 = channels  # backward compat: one width for both convs
         pad1, pad2 = kernel1 // 2, kernel2 // 2
         self.conv1 = nn.Conv1d(in_channels, channels, kernel1, padding=pad1)
-        self.conv2 = nn.Conv1d(channels, channels, kernel2, padding=pad2)
+        self.conv2 = nn.Conv1d(channels, channels2, kernel2, padding=pad2)
         self.relu = nn.ReLU()
         self.dropout = nn.Dropout(dropout)
-        self.fc = nn.Linear(channels, 1)
+        self.fc = nn.Linear(channels2, 1)
 
     def forward(self, x):
         h = self.relu(self.conv1(x))
@@ -209,12 +216,28 @@ class TwoLayerCNN(nn.Module):
 
 
 def build_cnn(model_key, in_channels, window=29, channels_override=None):
-    """Build by registry key; channels_override (channel sweep) beats registry C."""
+    """Build by registry key; channels_override beats registry C.
+
+    channels_override: single int (both convs same width, legacy channel
+    sweep) or a (C1, C2) pair for per-layer 2-layer sweeps; the pair also
+    beats any registry channels2. An optional registry "channels2" param
+    key is honored when no override is given (absent -> legacy shared width).
+    """
     cfg = get_cnn_config(model_key)["params"]
-    channels = cfg["channels"] if channels_override is None else int(channels_override)
+    pair = isinstance(channels_override, (tuple, list)) and len(channels_override) == 2
+    if pair:
+        c1, c2 = int(channels_override[0]), int(channels_override[1])
+    elif channels_override is not None:
+        c1 = c2 = int(channels_override)
+    else:
+        c1 = cfg["channels"]
+        c2 = cfg.get("channels2")  # absent -> None -> conv2 falls back to c1
     if model_key.startswith("cnn_2layer"):
         kernel1 = cfg.get("kernel1", cfg.get("kernel", 17))
         kernel2 = cfg.get("kernel2", cfg.get("kernel", 17))
         dropout = cfg.get("dropout", 0.0)
-        return TwoLayerCNN(in_channels, channels, kernel1, kernel2, dropout)
-    return SimpleCNN(in_channels, channels, cfg["kernel"])
+        return TwoLayerCNN(in_channels, channels=c1, channels2=c2,
+                           kernel1=kernel1, kernel2=kernel2, dropout=dropout)
+    if pair:
+        raise ValueError(f"--channels pair requires a cnn_2layer model, got {model_key!r}")
+    return SimpleCNN(in_channels, c1, cfg["kernel"])
