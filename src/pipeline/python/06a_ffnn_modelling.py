@@ -242,6 +242,9 @@ def parse_args():
     p.add_argument("--width", type=int, default=None,
                    help="Override registry hidden width for width sweeps; "
                         "recorded in run_tag as _wW and in the results JSON")
+    p.add_argument("--dropout", type=float, default=None,
+                   help="Override registry dropout for dropout sweeps; "
+                        "merged into eff params and recorded in the results JSON")
     p.add_argument("--out-root", default=None, help="Campaign folder (mirrors 05a --out-root)")
     return p.parse_args()
 
@@ -255,6 +258,8 @@ if __name__ == "__main__":
     eff_params = dict(ffnn_cfg["params"])  # copy: registry dict stays untouched
     if args.width is not None:
         eff_params["width"] = args.width
+    if args.dropout is not None:
+        eff_params["dropout"] = args.dropout
 
     # Emb-only v1: exactly one embedding_windows component
     emb_keys = [c for c in feat_cfg["components"]
@@ -305,7 +310,8 @@ if __name__ == "__main__":
         torch.cuda.reset_peak_memory_stats()
     print(f"  device={device} epochs={args.epochs} bs={args.batch_size} lr={args.lr} "
           f"patience={args.patience} cv_mode={args.cv_mode}")
-    print(f"  params: {eff_params}" + ("  (width override)" if args.width is not None else ""))
+    _ov = [k for k, v in (("width", args.width), ("dropout", args.dropout)) if v is not None]
+    print(f"  params: {eff_params}" + (f"  ({' + '.join(_ov)} override)" if _ov else ""))
     if device == "cuda":
         print(f"  gpu_mem_total={torch.cuda.get_device_properties(0).total_memory / 1e9:.1f}GB")
 
@@ -338,7 +344,8 @@ if __name__ == "__main__":
                                 batch_size=args.batch_size, shuffle=True)
                 vl = DataLoader(FlatDataset(h5_path, ds_name, va_idx, labels[va_idx]),
                                 batch_size=args.batch_size)
-                net = build_ffnn(args.model, in_dim, width_override=args.width)
+                net = build_ffnn(args.model, in_dim, width_override=args.width,
+                                 dropout_override=args.dropout)
                 if n_params is None:
                     n_params = sum(p.numel() for p in net.parameters())
                 net, hist, bauc = train_one_fold(net, tl, vl, device, args.lr, args.epochs,
@@ -384,7 +391,8 @@ if __name__ == "__main__":
                             batch_size=args.batch_size, shuffle=True)
             vl = DataLoader(FlatDataset(h5_path, ds_name, va_idx, labels[va_idx]),
                             batch_size=args.batch_size)
-            net = build_ffnn(args.model, in_dim, width_override=args.width)
+            net = build_ffnn(args.model, in_dim, width_override=args.width,
+                             dropout_override=args.dropout)
             if n_params is None:
                 n_params = sum(p.numel() for p in net.parameters())
             net, hist, bauc = train_one_fold(net, tl, vl, device, args.lr, args.epochs,
@@ -460,7 +468,7 @@ if __name__ == "__main__":
                       "input": "raw flatten (L*D), no pooling", "epochs": args.epochs,
                       "batch_size": args.batch_size, "lr": args.lr, "patience": args.patience,
                       "hyperparameters": eff_params, "n_params": n_params,
-                      "width_override": args.width,
+                      "width_override": args.width, "dropout_override": args.dropout,
                       "emb_dim": emb_dim, "window": window, "in_dim": in_dim,
                       "device": device,
                       "random_state": args.seed, "seed_mode": args.seed_mode},

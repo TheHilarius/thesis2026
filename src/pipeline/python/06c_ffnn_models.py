@@ -91,12 +91,12 @@ class TwoLayerFFNN(nn.Module):
         return self.fc3(h).squeeze(-1)
 
 
-def build_ffnn(model_key, in_dim, width_override=None):
-    """Build by registry key; width_override (width sweep) beats registry w."""
+def build_ffnn(model_key, in_dim, width_override=None, dropout_override=None):
+    """Build by registry key; width/dropout overrides (sweeps) beat registry values."""
     cfg = get_ffnn_config(model_key)["params"]
     width = cfg["width"] if width_override is None else int(width_override)
     layers = cfg.get("layers", 1)
-    dropout = cfg.get("dropout", 0.0)
+    dropout = cfg.get("dropout", 0.0) if dropout_override is None else float(dropout_override)
     if layers == 2:
         return TwoLayerFFNN(in_dim, width, dropout)
     return SimpleFFNN(in_dim, width, dropout)
