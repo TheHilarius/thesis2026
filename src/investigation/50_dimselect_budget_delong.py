@@ -146,7 +146,7 @@ def main():
     with open(OUT_TSV, "w") as fh:
         fh.write("\t".join(cols) + "\n")
         fh.write("\t".join(
-            ["flat_raw", 48640 // 19, raw["n_feats"],
+            ["flat_raw", str(48640 // 19), str(raw["n_feats"]),
              f"{raw['pooled']:.6f}", f"{raw['outer_std']:.6f}",
              "0", "-", "-", "-", "-", "-", raw["file"]]) + "\n")
         for r in rows:
@@ -154,7 +154,7 @@ def main():
                                else f"{r[c]:.6g}" for c in cols) + "\n")
         if anchor is not None:
             fh.write("\t".join(
-                ["anchor-300m-643 (context)", 643, anchor["n_feats"],
+                ["anchor-300m-643 (context)", str(643), str(anchor["n_feats"]),
                  f"{anchor['pooled']:.6f}", f"{anchor['outer_std']:.6f}",
                  "-", "-", "-", "-", "-", "-", anchor["file"]]) + "\n")
     print(f"\nTable -> {OUT_TSV}")
