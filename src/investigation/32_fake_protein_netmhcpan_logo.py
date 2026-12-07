@@ -138,13 +138,24 @@ def parse_binders(csv_path: Path) -> list[tuple[str, int, str, float]]:
     return rows
 
 
+# --xpad: X-pad terminus binders (training-pipeline faithful) instead of
+# skipping them. Module-level so cut_window sees it.
+XPAD = False
+
+
 def cut_window(protein: str, pos: int, peptide: str) -> str | None:
-    """19-mer context. Binders within FLANK of a terminus are skipped —
-    no X pads: synthetic windows must be fully inside the protein."""
+    """19-mer context. Without --xpad, binders within FLANK of a terminus
+    are skipped (fully in-protein windows only); with --xpad they are
+    X-padded exactly like the training pipeline (extract_flanks_safe)."""
     s = pos - 1                                   # 0-based peptide start
     assert protein[s:s + 9] == peptide, (pos, peptide)
     if s < FLANK or s + 9 + FLANK > len(protein):
-        return None
+        if not XPAD:
+            return None
+        n = protein[max(0, s - FLANK):s]
+        c = protein[s + 9:s + 9 + FLANK]
+        return ("X" * (FLANK - len(n)) + n + peptide + c +
+                "X" * (FLANK - len(c)))
     return protein[s - FLANK:s] + peptide + protein[s + 9:s + 9 + FLANK]
 
 
@@ -193,8 +204,10 @@ def collect(arm: str) -> None:
     # cache can never go stale across arms.
     out_dir = BASE_OUT if arm == "canonical" else \
         BASE_OUT.parent / f"fake_protein_netmhcpan_{arm}"
+    if XPAD:
+        out_dir = Path(str(out_dir) + "_xpad")
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"model arm: {arm} -> outputs to {out_dir}")
+    print(f"model arm: {arm} | xpad: {XPAD} -> outputs to {out_dir}")
 
     csvs = sorted(glob.glob(str(NMP_DIR / "*.csv")))
     if not csvs:
@@ -216,6 +229,10 @@ def collect(arm: str) -> None:
                 windows.add(w)
     print(f"binder windows: {len(windows):,} "
           f"(after train-exclusion + dedup, {time.time() - t0:.0f}s)")
+    n_x = sum("X" in w for w in windows)
+    print(f"X-padded terminus windows included: {n_x:,} "
+          f"({n_x / max(len(windows), 1):.2%})" if XPAD else
+          f"terminus binders skipped (no X): use --xpad to include")
 
     if len(windows) < TARGET_BINDERS:
         print(f"WARNING: below the 1M target ({len(windows):,}); continuing")
@@ -244,6 +261,28 @@ def collect(arm: str) -> None:
     bottom_idx, top_idx = order[:k], order[-k:]
     top_seqs = [seqs[i] for i in top_idx]
     bot_seqs = [seqs[i] for i in bottom_idx]
+
+    if XPAD:
+        # does the model associate terminus (X-padded) windows with
+        # non-presentation? decile membership + mean score comparison
+        x_mask = np.array(["X" in s for s in seqs])
+        if x_mask.any():
+            n_t = np.isin(order[-k:], np.where(x_mask)[0]).sum()
+            n_b = np.isin(order[:k], np.where(x_mask)[0]).sum()
+            print(f"X-window decile membership: top {n_t:,} | "
+                  f"bottom {n_b:,} | total {x_mask.sum():,}")
+            print(f"mean P: X-padded {probs[x_mask].mean():.3f} | "
+                  f"in-protein {probs[~x_mask].mean():.3f}")
+            pd.DataFrame({
+                "group": ["x_padded", "in_protein"],
+                "n": [int(x_mask.sum()), int((~x_mask).sum())],
+                "mean_prob": [float(probs[x_mask].mean()),
+                              float(probs[~x_mask].mean())],
+                "n_top10": [int(n_t),
+                            int(np.isin(order[-k:], np.where(~x_mask)[0]).sum())],
+                "n_bottom10": [int(n_b),
+                               int(np.isin(order[:k], np.where(~x_mask)[0]).sum())],
+            }).to_csv(out_dir / "xpad_termini_stats.csv", index=False)
     pd.DataFrame({"sequence": top_seqs, "prob": probs[top_idx]}) \
         .to_csv(out_dir / "top10.csv", index=False)
     pd.DataFrame({"sequence": bot_seqs, "prob": probs[bottom_idx]}) \
@@ -290,7 +329,12 @@ def main() -> None:
                     help="r19_rmdup model arm to score with (default: h6, "
                          "the thesis-default updated_h6_pepcut1 split; "
                          "'canonical' = pre-update base folds)")
+    ap.add_argument("--xpad", action="store_true",
+                    help="include terminus binders, X-padded like the "
+                         "training pipeline (default: skip them)")
     args = ap.parse_args()
+    global XPAD
+    XPAD = args.xpad
     if args.smoke:
         smoke()
     elif args.generate:
