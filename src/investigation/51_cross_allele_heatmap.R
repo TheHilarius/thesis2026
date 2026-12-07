@@ -8,9 +8,11 @@
 # Figure A  results/figures/cross_allele/cross_allele_heatmap.{png,pdf}
 #   Full "table plot": rows = modelling allele, cols = prediction data.
 #   Diagonal = within-allele nested-CV AUC (bold border + bold text);
-#   off-diagonal = external ensemble AUC. Viridis scale floor 0.5
-#   (chance), cap 0.75 — the diagonal (>= 0.74) saturates the scale so
-#   the off-diagonal differences get the full colour resolution.
+#   off-diagonal = external ensemble AUC. Piecewise colour scale,
+#   strictly lightening: viridis dark->teal->green over the transfer
+#   range (floor 0.5 = chance, cap 0.75), then orange -> yellow ->
+#   white over the native range (0.75-0.87); the 0.75 tick marks
+#   "native territory begins".
 #
 # Figure B  results/figures/cross_allele/a02_supertype_transfer.{png,pdf}
 #   Modelling within the A02 supertype, both directions: facets =
@@ -19,6 +21,7 @@
 #   identity colour; A*02:07 Tol sand #DDCC77). Paired DeLong per
 #   facet (two models on the SAME rows) from results/tables/
 #   a02_delong.csv, produced by 52_a02_delong.py — run that first.
+#   Significance drawn as brackets with stars (*** p < 0.001).
 #
 # Usage (repo root, project-local conda R):
 #   env_esmc_server/bin/python src/investigation/52_a02_delong.py
@@ -65,6 +68,15 @@ long <- wide |>
          dataset = factor(dataset, levels = ORDER))
 
 # ── Figure A: 13x13 heatmap ────────────────────────────────────────────
+# piecewise fill ramp, strictly lightening: viridis dark -> teal ->
+# green over the transfer range (floor = chance), then orange ->
+# yellow -> white over the native range; the 0.75 tick marks
+# "native territory begins"
+A_VIRIDIS <- viridisLite::viridis(12, end = 0.62)   # ends green, not yellow
+A_EXT     <- colorRampPalette(c("#F46D43", "#FDE725", "#FFFFFF"))(9)
+A_COLS    <- c(A_VIRIDIS, A_EXT)
+A_STOPS   <- c(seq(0.50, 0.75, length.out = 12), seq(0.75, 0.87, length.out = 10)[-1])
+
 pA <- ggplot(long, aes(x = dataset, y = model, fill = auc)) +
   geom_tile(color = "grey25", linewidth = 0.4) +
   geom_tile(data = filter(long, model == dataset), fill = NA,
@@ -76,9 +88,10 @@ pA <- ggplot(long, aes(x = dataset, y = model, fill = auc)) +
             aes(label = sprintf("%.3f", auc)), size = 2.3, color = "white") +
   geom_text(data = filter(long, model != dataset, auc > 0.65),
             aes(label = sprintf("%.3f", auc)), size = 2.3, color = "black") +
-  # floor = chance; cap 0.75 so the diagonal saturates and the transfer
-  # range (0.53-0.67) gets the full palette resolution
-  scale_fill_viridis_c(limits = c(0.5, 0.75), breaks = seq(0.5, 0.75, 0.05),
+  scale_fill_gradientn(colours = A_COLS,
+                       values = (A_STOPS - 0.5) / 0.37,
+                       limits = c(0.5, 0.87),
+                       breaks = c(0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85),
                        oob = scales::oob_squish, name = "AUC") +
   scale_x_discrete(labels = pretty) +
   scale_y_discrete(labels = pretty(rev(ORDER))) +
@@ -116,21 +129,27 @@ bars <- tribble(
          model_label = if_else(model == "hla_a0201", M_A0201, M_A0207),
          facet      = paste0(pretty(dataset), " data"))
 
-# paired DeLong per facet (two models, SAME rows): native vs partner
+# paired DeLong per facet (two models, SAME rows): native vs partner —
+# drawn as significance brackets with stars (exact numbers in the caption)
 dl <- read_csv(DL_CSV, show_col_types = FALSE)
-ann <- dl |>
-  mutate(lab = sprintf("\u0394AUC = %+.3f [%.3f, %.3f], DeLong %s",
-                        delta_auc, ci95_lo, ci95_hi,
-                        if_else(p_delong < 2.2e-16,
-                                "p < 2.2e-16",
-                                sprintf("p = %.2g", p_delong))),
-         facet = paste0(pretty(dataset), " data"))
+star <- function(p) ifelse(p < 0.001, "***",
+                    ifelse(p < 0.01, "**",
+                    ifelse(p < 0.05, "*", "ns")))
+brk <- dl |>
+  transmute(facet = paste0(pretty(dataset), " data"), sig = star(p_delong)) |>
+  mutate(x0 = 1, x1 = 2, y = 0.88, tick = 0.04)
 
 pB <- ggplot(bars, aes(x = role, y = auc, fill = model_label)) +
   geom_col(width = 0.62, color = "grey25", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.3f", auc)), vjust = -0.5, size = 3.0) +
-  geom_text(data = ann, aes(x = 1.5, y = 0.965, label = lab),
-            inherit.aes = FALSE, size = 2.9, hjust = 0.5) +
+  geom_segment(data = brk, aes(x = x0, xend = x0, y = y - tick, yend = y),
+               inherit.aes = FALSE, linewidth = 0.35, color = "grey30") +
+  geom_segment(data = brk, aes(x = x1, xend = x1, y = y - tick, yend = y),
+               inherit.aes = FALSE, linewidth = 0.35, color = "grey30") +
+  geom_segment(data = brk, aes(x = x0, xend = x1, y = y, yend = y),
+               inherit.aes = FALSE, linewidth = 0.35, color = "grey30") +
+  geom_text(data = brk, aes(x = (x0 + x1) / 2, y = y + 0.025, label = sig),
+            inherit.aes = FALSE, size = 4.2, fontface = "bold", vjust = 0.4) +
   scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25),
                      expand = expansion(mult = c(0, 0.01))) +
   scale_fill_manual(values = setNames(c("#332288", "#DDCC77"),
@@ -156,9 +175,8 @@ print(bars |> transmute(facet, role = as.character(role), model,
                         auc = round(auc, 4)))
 cat("\n=== DeLong per facet (52_a02_delong) ===\n")
 print(dl |> transmute(facet = paste0(pretty(dataset), " data"),
-                      n = n_rows, auc_native, auc_donor,
-                      delta = round(delta_auc, 4),
-                      p = signif(p_delong, 2),
+                      n = n_rows, delta = round(delta_auc, 4),
+                      sig = star(p_delong), p = signif(p_delong, 2),
                       ci95 = sprintf("[%.4f, %.4f]", ci95_lo, ci95_hi)))
 cat("\nSaved:\n",
     file.path(OUTDIR, "cross_allele_heatmap.png"), "\n",
