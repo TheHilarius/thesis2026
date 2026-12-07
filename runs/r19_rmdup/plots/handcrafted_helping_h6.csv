@@ -1,0 +1,4 @@
+arm,auc_mean,auc_std,json
+"BLOSUM50",0.768816,0.006517,cv_results_xgb_blosum50_flat_20261114_004521.json
+"BLOSUM50 + handcrafted",0.770352,0.004892,cv_results_xgb_handcrafted_blosum50_flat_20261126_102808.json
+delong_hc_minus_blosum,,,0.001522,0.1323
