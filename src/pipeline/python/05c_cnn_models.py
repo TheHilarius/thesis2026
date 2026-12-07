@@ -109,6 +109,42 @@ CNN_REGISTRY = {
         "display_name": "CNN 2-layer (k1=17 + k2=19 + GAP)",
         "params": {"channels": 32, "kernel1": 17, "kernel2": 19},
     },
+    "cnn_2layer_k19_k3": {
+        "display_name": "CNN 2-layer (k1=19 + k2=3 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 3},
+    },
+    "cnn_2layer_k19_k5": {
+        "display_name": "CNN 2-layer (k1=19 + k2=5 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 5},
+    },
+    "cnn_2layer_k19_k7": {
+        "display_name": "CNN 2-layer (k1=19 + k2=7 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 7},
+    },
+    "cnn_2layer_k19_k9": {
+        "display_name": "CNN 2-layer (k1=19 + k2=9 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 9},
+    },
+    "cnn_2layer_k19_k11": {
+        "display_name": "CNN 2-layer (k1=19 + k2=11 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 11},
+    },
+    "cnn_2layer_k19_k13": {
+        "display_name": "CNN 2-layer (k1=19 + k2=13 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 13},
+    },
+    "cnn_2layer_k19_k15": {
+        "display_name": "CNN 2-layer (k1=19 + k2=15 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 15},
+    },
+    "cnn_2layer_k19_k17": {
+        "display_name": "CNN 2-layer (k1=19 + k2=17 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 17},
+    },
+    "cnn_2layer_k19_k19": {
+        "display_name": "CNN 2-layer (k1=19 + k2=19 + GAP)",
+        "params": {"channels": 32, "kernel1": 19, "kernel2": 19},
+    },
 }
 
 DEFAULT_CNN_MODEL = "cnn_simple"
