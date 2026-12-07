@@ -23,7 +23,7 @@ fi
 
 # Hard fail without GPU (login node has no CUDA; GPU node must)
 python -c "import torch; assert torch.cuda.is_available(), 'no CUDA'; print('torch', torch.__version__, 'cuda ok')"
-nvidia-smi  # memory baseline in log for right-sizing --mem later
+nvidia-smi || true  # memory baseline; non-fatal (NVML breaks mid driver-upgrade)
 
 mkdir -p logs
 export PYTHONUNBUFFERED=1
