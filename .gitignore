@@ -188,3 +188,4 @@ src/pipeline/python/rewrite_h5_folds.py
 runs/fake_protein_netmhcpan/
 runs/dimselect_flank5_6b_rmdup_h6/
 data/raw/mhc_ligand_table_export_HLA*
+results/figures/netmhcpan_hla_*
