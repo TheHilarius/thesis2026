@@ -1,0 +1,10 @@
+stage,count,note
+Unique fake proteins,77000,"uniform 20 AA, lengths from the real 130–500 aa pool,
+zero matches to real training proteins"
+9-mers scanned by NetMHCpan 4.2,51128669,"HLA-A*02:01, one prediction per residue position"
+Predicted binders (%Rank < 2),1190513,2.33% of scanned 9-mers (NB == 1)
+19-mer windows incl. X-padded termini,1190513,"17,912 terminus binders X-padded like the training pipeline"
+Scored windows,1000000,"dedup + training-window exclusion removed 0;
+seeded subsample −190,513"
+Top decile — model calls PRESENTED,100000,P ≥ 0.705
+Bottom decile — model calls NOT PRESENTED,100000,P ≤ 0.056

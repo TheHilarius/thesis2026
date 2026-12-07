@@ -1,0 +1,6 @@
+Differential sequence logos: model top 10% vs bottom 10% of 1e+06 synthetic NetMHCpan binder windows (n1 = n2 = 100,000).
+Positive stack height (letters above 0) = enriched in the model's PRESENTED decile; negative (below 0) = enriched in the NOT-PRESENTED decile.
+* marks DiffLogo permutation p < 0.05 (1000 label shuffles; gamma-fit null on the Shannon/JS divergence stack height).
+NOTE: at n = 100k per group the test is overpowered — all 19 positions test significant. The effect sizes (js_divergence, max_abs_delta) rank the positions; see difflogo_random_pvalues.tsv.
+Colours: ggseqlogo chemistry scheme (Acidic #D62839, Basic #255C99, Hydrophobic #221E22, Polar #5E239D, Neutral #109648).
+Files: differential_logo_random.png (letters = difference in probability), differential_logo_random_difflogo.png (same scale + significance stars), differential_logo_random_difflogo_js.png (letters = JS divergence).
