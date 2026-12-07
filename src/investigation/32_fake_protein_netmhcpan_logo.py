@@ -58,10 +58,11 @@ _spec = importlib.util.spec_from_file_location(
 rpl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rpl)
 
-OUT = PROJECT_ROOT / "runs" / "fake_protein_netmhcpan"
-FASTA_DIR = OUT / "fasta"
-NMP_DIR = OUT / "netmhcpan"
-SMOKE_DIR = OUT / "smoke"
+BASE_OUT = PROJECT_ROOT / "runs" / "fake_protein_netmhcpan"
+FASTA_DIR = BASE_OUT / "fasta"
+NMP_DIR = BASE_OUT / "netmhcpan"     # shared across model arms
+SMOKE_DIR = BASE_OUT / "smoke"
+R19_RMDUP_ARMS = ("canonical", "h4", "h5", "h6", "h7", "h8", "pc1", "pc2")
 
 TRAIN_CSV = PROJECT_ROOT / "data" / "processed" / "df_all_flank5_rmdup.csv"
 LOCAL_NETMHCPAN = Path("/home/hilarius/netMHCpan-4.2/netMHCpan")  # tcsh wrapper (sets $NETMHCpan)
@@ -176,7 +177,7 @@ def smoke() -> None:
 def load_proteins() -> dict[str, str]:
     prots = {}
     for f in sorted(glob.glob(str(FASTA_DIR / "batch_*.fasta"))) + \
-               sorted(glob.glob(str(OUT / "smoke" / "smoke_200.fasta"))):
+               sorted(glob.glob(str(BASE_OUT / "smoke" / "smoke_200.fasta"))):
         for line in Path(f).read_text().splitlines():
             if line.startswith(">"):
                 pid = line[1:].split()[0]
@@ -185,7 +186,16 @@ def load_proteins() -> dict[str, str]:
     return prots
 
 
-def collect() -> None:
+def collect(arm: str) -> None:
+    # arm = r19_rmdup model arm: "canonical" = base homology folds,
+    # "h6" = thesis-default updated_h6_pepcut1 split. netmhcpan CSVs are
+    # shared (NMP_DIR); outputs go to an arm-specific dir so the pvals
+    # cache can never go stale across arms.
+    out_dir = BASE_OUT if arm == "canonical" else \
+        BASE_OUT.parent / f"fake_protein_netmhcpan_{arm}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"model arm: {arm} -> outputs to {out_dir}")
+
     csvs = sorted(glob.glob(str(NMP_DIR / "*.csv")))
     if not csvs:
         raise SystemExit(f"no netmhcpan CSVs in {NMP_DIR} — run the array job")
@@ -217,12 +227,14 @@ def collect() -> None:
         seqs = [seqs[i] for i in sorted(keep)]
         print(f"capped to exactly {len(seqs):,} (subsampled, seeded)")
 
-    regime = rpl.MODEL_REGIMES["flank5_rmdup"]
+    regime = dict(rpl.MODEL_REGIMES["flank5_rmdup"])
+    regime["model_dir"] = PROJECT_ROOT / "runs" / "r19_rmdup" / arm / \
+        "models" / "flat"
     feature_names, positions = rpl.load_feature_names(regime)
     models = rpl.load_models(regime)
 
     probs = rpl.score(models, seqs)
-    with gzip.open(OUT / "scores.csv.gz", "wt", newline="") as fh:
+    with gzip.open(out_dir / "scores.csv.gz", "wt", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["sequence", "prob"])
         w.writerows(zip(seqs, probs))
@@ -233,16 +245,16 @@ def collect() -> None:
     top_seqs = [seqs[i] for i in top_idx]
     bot_seqs = [seqs[i] for i in bottom_idx]
     pd.DataFrame({"sequence": top_seqs, "prob": probs[top_idx]}) \
-        .to_csv(OUT / "top10.csv", index=False)
+        .to_csv(out_dir / "top10.csv", index=False)
     pd.DataFrame({"sequence": bot_seqs, "prob": probs[bottom_idx]}) \
-        .to_csv(OUT / "bottom10.csv", index=False)
-    rpl.ppm(top_seqs, positions).to_csv(OUT / "ppm_top10.csv")
-    rpl.ppm(bot_seqs, positions).to_csv(OUT / "ppm_bottom10.csv")
+        .to_csv(out_dir / "bottom10.csv", index=False)
+    rpl.ppm(top_seqs, positions).to_csv(out_dir / "ppm_top10.csv")
+    rpl.ppm(bot_seqs, positions).to_csv(out_dir / "ppm_bottom10.csv")
 
     train_probs = rpl.score_training(
         models, feature_names,
         PROJECT_ROOT / "data" / "processed" / "df_blosum50_flank5_rmdup.csv")
-    with gzip.open(OUT / "train_scores.csv.gz", "wt", newline="") as fh:
+    with gzip.open(out_dir / "train_scores.csv.gz", "wt", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["prob"])
         w.writerows((f"{p:.6f}",) for p in train_probs)
@@ -261,12 +273,12 @@ def collect() -> None:
                label=f"bottom10% cutoff = {probs[bottom_idx[-1]]:.3f}")
     ax.set_xlabel("Predicted P(presented)")
     ax.set_ylabel("Density")
-    ax.set_title("XGB BLOSUM50 (_flank5_rmdup) — NetMHCpan binder windows "
-                 "from fake proteins vs training")
+    ax.set_title(f"XGB BLOSUM50 (_flank5_rmdup, {arm} split) — NetMHCpan "
+                 "binder windows from fake proteins vs training")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(OUT / "score_hist.png", dpi=200)
-    print(f"done -> {OUT}")
+    fig.savefig(out_dir / "score_hist.png", dpi=200)
+    print(f"done -> {out_dir}")
 
 
 def main() -> None:
@@ -274,13 +286,17 @@ def main() -> None:
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--generate", type=int, metavar="N")
     ap.add_argument("--collect", action="store_true")
+    ap.add_argument("--model-arm", default="h6", choices=R19_RMDUP_ARMS,
+                    help="r19_rmdup model arm to score with (default: h6, "
+                         "the thesis-default updated_h6_pepcut1 split; "
+                         "'canonical' = pre-update base folds)")
     args = ap.parse_args()
     if args.smoke:
         smoke()
     elif args.generate:
         generate_proteins(args.generate, FASTA_DIR)
     elif args.collect:
-        collect()
+        collect(args.model_arm)
     else:
         ap.error("choose --smoke / --generate N / --collect")
 
