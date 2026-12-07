@@ -31,6 +31,17 @@ in runs/xgb_optuna_<features>/; study name = xgb_<features>):
   python src/investigation/46_xgb_optuna_tune.py --polish       # low-LR phase 6
   python src/investigation/46_xgb_optuna_tune.py --smoke        # wiring check
   python src/investigation/46_xgb_optuna_tune.py --trials 50 --features handcrafted_blosum50
+
+Embedding arms (esmc6b 6B dimselect, added 2026-12-07): --features
+emb_esmc6b_win_padtoken --pca-mode dimselect --top-n 1437 [--full-space].
+Featurization mirrors 04_modelling exactly: fold-nested per-dim screening
+(12_dim_screening, screen=xgb) per outer bucket — train rows only, cached
+under the arm's screening/ (or --screen-cache-dir) — then
+concat_window_slots gathers the top-N dims (19 x N float32). No
+NaN/inf scrubbing (dense embeddings). Sizing note: a 6-bucket trial =
+6 XGB fits; at N=1437/1000 trees that is ~7.5 h, so cap the tree budget
+with --max-n-estimators (e.g. 800) and/or run fewer trials — trials are
+SQLite-atomic, a wall-clock timeout only loses the in-flight trial.
 """
 
 from __future__ import annotations
@@ -66,7 +77,8 @@ from config import (  # noqa: E402
 )
 import pandas as pd  # noqa: E402
 
-PCA_MODE = "flat"
+PCA_MODE = "flat"   # default for CSV arms; emb arms take --pca-mode
+                    # (dimselect / flat_raw) instead — see load_matrix.
 
 
 def arm_paths(features_key: str):
@@ -89,10 +101,20 @@ mod04 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mod04)
 
 
-def load_matrix(features_key: str):
-    """Load split data + the arm's features exactly like 04_modelling main."""
-    df_split = pd.read_csv(DEFAULT_SPLIT_PATH)
-    print(f"Split data: {DEFAULT_SPLIT_PATH}  ({df_split.shape[0]} rows)")
+def load_matrix(features_key: str, args=None):
+    """Load split data + the arm's features exactly like 04_modelling main.
+
+    Returns a featurizer provider: provider(bucket, tr_idx, te_idx) ->
+    (X_tr, X_te). CSV arms build one static float64 matrix (historic
+    behaviour); embedding arms (--pca-mode dimselect / flat_raw) stream
+    the prepared H5 per bucket via 04's concat_window_slots, with
+    fold-nested per-dim screening (12_dim_screening) per bucket —
+    lazily, on first access, so --smoke only screens its 2 buckets.
+    """
+    split_path = (Path(args.split) if getattr(args, "split", None)
+                  else DEFAULT_SPLIT_PATH)
+    df_split = pd.read_csv(split_path)
+    print(f"Split data: {split_path}  ({df_split.shape[0]} rows)")
 
     # per-peptide pad-count context features (verbatim from 04_modelling main)
     if "start" in df_split.columns and "n_pad" not in df_split.columns:
@@ -105,17 +127,95 @@ def load_matrix(features_key: str):
             - df_split["end"].astype(int))
 
     feat_cfg = get_feature_set_config(features_key)
-    df, csv_cols, emb, _ = mod04.load_all_components(
-        df_split, feat_cfg, PCA_MODE)
-    assert not emb, f"unexpected embedding components: {list(emb)}"
+    csv_components, emb_components = mod04.resolve_components(feat_cfg)
+    folds = df_split[FOLD_COL].to_numpy()
+    y = df_split[LABEL_COL].to_numpy(dtype=np.int32)
+    buckets = sorted(df_split[FOLD_COL].unique())
+    pca_mode = getattr(args, "pca_mode", "flat") if args else "flat"
 
-    X = df[csv_cols].to_numpy(dtype=np.float64)
-    X[np.isinf(X)] = np.nan          # XGBoost treats NaN as missing
-    folds = df[FOLD_COL].to_numpy()
-    y = df[LABEL_COL].to_numpy(dtype=np.int32)
-    buckets = sorted(df[FOLD_COL].unique())
-    print(f"Features: {X.shape[1]}  |  CV buckets: {buckets}")
-    return df, csv_cols, X, folds, y, buckets
+    if not emb_components:
+        if pca_mode != "flat":
+            raise ValueError(
+                f"--pca-mode {pca_mode} needs an embedding component "
+                f"('{features_key}' is CSV-only; use flat)")
+        df, csv_cols, emb, _ = mod04.load_all_components(
+            df_split, feat_cfg, "flat")
+        assert not emb, f"unexpected embedding components: {list(emb)}"
+        X = df[csv_cols].to_numpy(dtype=np.float64)
+        X[np.isinf(X)] = np.nan          # XGBoost treats NaN as missing
+        print(f"Features: {X.shape[1]}  |  CV buckets: {buckets}")
+
+        def provider(bucket, tr_idx, te_idx, _X=X):
+            return _X[tr_idx], _X[te_idx]
+        return provider, folds, y, buckets
+
+    # ── embedding arm ──
+    if len(emb_components) != 1:
+        raise ValueError(f"tuner supports exactly one embedding component, "
+                         f"got {[c['_key'] for c in emb_components]}")
+    comp = emb_components[0]
+    if pca_mode not in ("dimselect", "flat_raw"):
+        raise ValueError(
+            f"embedding arms need --pca-mode dimselect|flat_raw, "
+            f"got '{pca_mode}'")
+    emb_data = mod04.load_embedding_data(comp["embedding_key"])
+    if emb_data["n_samples"] != len(df_split):
+        raise ValueError(
+            f"Embedding '{comp['embedding_key']}' has "
+            f"{emb_data['n_samples']} samples but split has "
+            f"{len(df_split)} rows — wrong THESIS_VARIANT/split pairing?")
+    window, D = emb_data["window"], emb_data["emb_dim"]
+
+    if pca_mode == "flat_raw":
+        n_feats = window * D
+        print(f"Features: {n_feats} (flat_raw {window}x{D})  |  "
+              f"CV buckets: {buckets}")
+
+        def provider(bucket, tr_idx, te_idx):
+            return (mod04.concat_window_slots(emb_data, tr_idx),
+                    mod04.concat_window_slots(emb_data, te_idx))
+        return provider, folds, y, buckets
+
+    # dimselect: fold-nested screening per bucket (train rows only),
+    # cached — mirrors 04's own cache_key scheme, but per OUTER bucket
+    # (train = folds != bucket, scored on the bucket itself).
+    top_n = int(args.top_n)
+    if top_n > D:
+        raise ValueError(f"--top-n {top_n} > D={D}")
+    run_dir, _ = arm_paths(features_key)
+    cache_dir = (Path(args.screen_cache_dir) if args.screen_cache_dir
+                 else run_dir / "screening")
+    print(f"Features: {window}x{top_n} (dimselect, screen="
+          f"{args.screen_model}, cache={cache_dir})  |  "
+          f"CV buckets: {buckets}")
+    dims_map = {}
+
+    def _dims_for(bucket):
+        if bucket not in dims_map:
+            tr_idx = np.where(folds != bucket)[0]
+            dimscreen = importlib.import_module("12_dim_screening")
+            ranking = dimscreen.screen_dims(
+                emb_data["prepared_path"], tr_idx, y[tr_idx],
+                folds[tr_idx], args.screen_model,
+                cache_dir=cache_dir,
+                cache_key=(f"{comp['_key']}__excl{bucket}__test{bucket}"
+                           f"__{args.screen_model}"),
+                n_jobs=args.screen_jobs,
+                tag=f"{comp['_key']} excl={bucket} test={bucket}",
+            )
+            # rank by discriminative AUC; keep original ascending dim
+            # order for the gathered block (04 convention)
+            dims_map[bucket] = (ranking.nlargest(top_n, "auc_disc")
+                                ["dim"].sort_values().tolist())
+            print(f"  bucket {bucket}: screened top-{top_n} dims "
+                  f"(cache miss -> computed)")
+        return dims_map[bucket]
+
+    def provider(bucket, tr_idx, te_idx):
+        dims = _dims_for(bucket)
+        return (mod04.concat_window_slots(emb_data, tr_idx, dims=dims),
+                mod04.concat_window_slots(emb_data, te_idx, dims=dims))
+    return provider, folds, y, buckets
 
 
 def make_model_cfg(trial_params: dict) -> dict:
@@ -125,16 +225,18 @@ def make_model_cfg(trial_params: dict) -> dict:
     return cfg
 
 
-def eval_params(params: dict, X, folds, y, buckets, tag="trial") -> dict:
+def eval_params(params: dict, provider, folds, y, buckets, tag="trial") -> dict:
     """6-bucket CV: train on fold != bucket, eval on bucket."""
     aucs, lls = [], []
     for bucket in buckets:
-        tr = folds != bucket
-        te = ~tr
+        tr_idx = np.where(folds != bucket)[0]
+        te_idx = np.where(folds == bucket)[0]
+        X_tr, X_te = provider(bucket, tr_idx, te_idx)
         model, metrics, y_prob = mod04.train_one_fold(
-            make_model_cfg(params), X[tr], y[tr], X[te], y[te], bucket)
+            make_model_cfg(params), X_tr, y[tr_idx], X_te, y[te_idx], bucket)
         aucs.append(metrics["auc_roc"])
-        lls.append(log_loss(y[te], y_prob, labels=[0, 1]))
+        lls.append(log_loss(y[te_idx], y_prob, labels=[0, 1]))
+        del model, X_tr, X_te      # emb arms: free the bucket block early
     res = {
         "auc_mean": float(np.mean(aucs)),
         "auc_std": float(np.std(aucs)),
@@ -147,7 +249,7 @@ def eval_params(params: dict, X, folds, y, buckets, tag="trial") -> dict:
     return res
 
 
-def suggest(trial, full_space: bool = False) -> dict:
+def suggest(trial, full_space: bool = False, n_cap: int | None = None) -> dict:
     params = {
         "max_depth": trial.suggest_int("max_depth", 3, 10),
         "min_child_weight": trial.suggest_float("min_child_weight", 1.0, 30.0,
@@ -163,8 +265,12 @@ def suggest(trial, full_space: bool = False) -> dict:
         # design where lr/n are held fixed here and re-scaled in --polish)
         params["learning_rate"] = trial.suggest_float(
             "learning_rate", 0.01, 0.3, log=True)
+        # n_cap: emb arms cap the tree budget for wall-clock (a 6-bucket
+        # trial at n=1000 costs ~7.5 h on the 6B dimselect matrix); the
+        # cap used is recorded in best_params.json via payload_meta.
+        n_hi = int(n_cap or 5000)
         params["n_estimators"] = trial.suggest_int(
-            "n_estimators", 200, 5000, log=True)
+            "n_estimators", 200, n_hi, log=True)
     return params
 
 
@@ -203,8 +309,10 @@ def dump_trials(study: optuna.Study, path: Path) -> None:
 
 def run_tune(args) -> None:
     features = args.features
+    if args.pca_mode == "dimselect" and not args.top_n:
+        raise ValueError("--pca-mode dimselect requires --top-n N")
     run_dir, study_name = arm_paths(features)
-    df, csv_cols, X, folds, y, buckets = load_matrix(features)
+    provider, folds, y, buckets = load_matrix(features, args)
     # smoke always stays light (100 trees, 2 buckets) even with --full-space;
     # real full-space runs search lr/n inside the study instead of the base
     full = bool(getattr(args, "full_space", False)) and not args.smoke
@@ -222,8 +330,9 @@ def run_tune(args) -> None:
         n_trials = args.trials or 50
 
     def objective(trial):
-        params = {**base, **suggest(trial, full_space=full)}
-        res = eval_params(params, X, folds, y, buckets)
+        params = {**base, **suggest(trial, full_space=full,
+                                     n_cap=args.max_n_estimators)}
+        res = eval_params(params, provider, folds, y, buckets)
         trial.set_user_attr("logloss_mean", res["logloss_mean"])
         trial.set_user_attr("auc_folds", res["auc_folds"])
         trial.set_user_attr("logloss_folds", res["logloss_folds"])
@@ -242,7 +351,14 @@ def run_tune(args) -> None:
         "auc_folds": best.user_attrs.get("auc_folds"),
         "study_name": study_name,
         "features": features,
-        "split": str(DEFAULT_SPLIT_PATH),
+        "split": str(Path(args.split) if args.split else DEFAULT_SPLIT_PATH),
+        "pca_mode": args.pca_mode,
+        "top_n": (int(args.top_n) if args.pca_mode == "dimselect"
+                  and args.top_n else None),
+        "screen_model": (args.screen_model if args.pca_mode == "dimselect"
+                         else None),
+        "n_estimators_cap": (int(args.max_n_estimators)
+                              if args.max_n_estimators else None),
         "mode": tag,
         "search_space": ("full (lr, n_estimators included)"
                          if full else "two-phase (fixed lr=0.1, n=1000)"),
@@ -253,7 +369,7 @@ def run_tune(args) -> None:
     print(f"Best params -> {out}")
 
 
-def run_polish(features: str, full_space: bool = False) -> None:
+def run_polish(args) -> None:
     """Low-LR phase 6: winner's structural params, lr x n_estimators grid.
 
     two-phase: winner searched the 7 structural params at fixed lr=0.1/n=1000
@@ -261,8 +377,10 @@ def run_polish(features: str, full_space: bool = False) -> None:
     full_space: winner already searched lr/n too -> combos swap ONLY the
     budget; the search winner competes with its own searched lr/n.
     """
+    features = args.features
+    full_space = bool(getattr(args, "full_space", False))
     run_dir, study_name = arm_paths(features)
-    df, csv_cols, X, folds, y, buckets = load_matrix(features)
+    provider, folds, y, buckets = load_matrix(features, args)
     sfx = "_full" if full_space else ""
     study = open_study(f"study{sfx}.db", run_dir, study_name)
     n_trials = len(study.trials)
@@ -287,7 +405,7 @@ def run_polish(features: str, full_space: bool = False) -> None:
 
     results = []
     for params in candidates:
-        res = eval_params(params, X, folds, y, buckets, tag="polish")
+        res = eval_params(params, provider, folds, y, buckets, tag="polish")
         results.append({"params": params, **res})
 
     best = max(results, key=lambda r: r["auc_mean"])
@@ -336,6 +454,40 @@ def parse_args():
                         "fixed-budget design. Uses study_full.db and "
                         "best_params_full.json; existing two-phase "
                         "artifacts untouched.")
+    p.add_argument("--pca-mode", type=str, default="flat",
+                   choices=["flat", "flat_raw", "dimselect"],
+                   help="featurization. flat = CSV feature arms (historic "
+                        "default). flat_raw / dimselect = single "
+                        "embedding_windows component arms, mirroring "
+                        "04_modelling's modes (raw window slots / "
+                        "fold-nested screened top-N dims).")
+    p.add_argument("--top-n", type=int, default=None, dest="top_n",
+                   help="dims to keep for --pca-mode dimselect "
+                        "(required with that mode)")
+    p.add_argument("--screen-model", type=str, default="xgb",
+                   choices=["xgb", "lr_l2"],
+                   help="per-dim screener for dimselect (house default "
+                        "xgb, same as the dimselect campaigns)")
+    p.add_argument("--screen-jobs", type=int, default=12,
+                   help="joblib workers for the per-dim screening loop")
+    p.add_argument("--screen-cache-dir", type=str, default=None,
+                   dest="screen_cache_dir",
+                   help="screening cache dir (default: the arm's "
+                        "runs/xgb_optuna_<features>/screening). Sharing "
+                        "an existing campaign's screening/ is safe: "
+                        "tuner cache keys (excl=b, test=b) never collide "
+                        "with nested-CV keys (excl=k, test=j).")
+    p.add_argument("--split", type=str, default=None,
+                   help="split CSV override (default: config "
+                        "DEFAULT_SPLIT_PATH; honors env THESIS_SPLIT). "
+                        "Pin this for emb arms so the fold source is "
+                        "explicit even if config defaults flip.")
+    p.add_argument("--max-n-estimators", type=int, default=None,
+                   dest="max_n_estimators",
+                   help="cap the --full-space n_estimators upper bound "
+                        "(house 5000). Emb arms: cap for wall-clock — "
+                        "trials are SQLite-atomic, a timeout only loses "
+                        "the in-flight trial.")
     p.add_argument("--smoke", action="store_true",
                    help="wiring check: 100 trees, 2 buckets, smoke study")
     return p.parse_args()
@@ -345,7 +497,6 @@ if __name__ == "__main__":
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     args = parse_args()
     if args.polish:
-        run_polish(args.features, full_space=bool(
-            getattr(args, "full_space", False)))
+        run_polish(args)
     else:
         run_tune(args)

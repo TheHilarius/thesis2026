@@ -143,6 +143,13 @@ DEFAULT_VAR_EV = {
 DEFAULT_DIMSELECT_N = {
     "esmc300m_win_padtoken": 643,
     "esmif_eos_bos_repeat": 250,
+    # 6B ladder (runs/dimselect_flank5_6b_rmdup_h6, h6_pepcut1 folds):
+    # N=1437 -> 0.7188 +/- 0.0042 ties the full 48,640-feat raw arm
+    # (0.7180 +/- 0.0049) well within 1 SE at 27,303 feats (56% of raw
+    # width); higher rungs buy nothing (N=2075 -> 0.7195, within noise).
+    # Formalization: 50_dimselect_budget_delong.py ->
+    # runs/dimselect_flank5_6b_rmdup_h6/results/dimselect_budget_delong.tsv
+    "esmc6b_win_padtoken": 1437,
 }
 
 EMBEDDING_SOURCES = {
