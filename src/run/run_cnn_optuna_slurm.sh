@@ -116,7 +116,11 @@ python -c "import optuna" 2>/dev/null || pip install optuna
 
 if [[ "$MODE" == "smoke" ]]; then
     echo "cnn optuna SMOKE: outer ${OUTER}, variant '${VARIANT}'  ($(date))"
-    python "$TUNER" --outer "$OUTER" --smoke
+    # pass --features explicitly: the tuner's default is the 300M arm —
+    # without this the 6B smoke silently wires the WRONG campaign
+    # (bit us Dec 7: job 343002 "passed" on esmc300m and wrote junk
+    # into the 6B out-root)
+    python "$TUNER" --outer "$OUTER" --smoke --features "$FEATURES"
     python "$PLOTTER" --model cnn --features "$FEATURES" || \
         echo "smoke plots skipped (shared db may lack studies yet)"
 elif [[ "$MODE" == "tune" ]]; then
