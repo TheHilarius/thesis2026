@@ -132,7 +132,8 @@ def main():
         rows.append({"arm": f"dimselect-{n}", "n_dims": n,
                      "n_features": arm["n_feats"],
                      "pooled_auc": arm["pooled"], "outer_std": arm["outer_std"],
-                     "delta_vs_raw": delta, "se": se, "z": z, "p": p})
+                     "delta_vs_raw": delta, "se": se, "z": z, "p": p,
+                     "source_file": arm["file"]})
     p_holm = d18.holm_adjust([r["p"] for r in rows])
     for r, ph in zip(rows, p_holm):
         r["p_holm"] = ph
