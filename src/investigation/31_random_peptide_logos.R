@@ -154,8 +154,7 @@ p_diff <- ggseqlogo(diff_ppm, method = "custom") +
   pos_dividers + theme_logo_slide +
   scale_y_continuous(breaks = ax_diff$breaks, labels = ax_diff$labels) +
   lab_rand("Differential Logo: top 10% vs bottom 10% (random windows)",
-           "Top (Positive) = enriched in model-PRESENTED random windows",
-           "Difference in Probability")
+           NULL, "Difference in Probability")
 ggsave(file.path(OUT, "differential_logo_random.png"), plot = p_diff,
        width = 20, height = 5, dpi = 300)
 cat("Saved: differential_logo_random.png\n")
@@ -259,15 +258,7 @@ render_ggdiff <- function(mat, y_label, out_png, scale_note, main_title) {
     theme_logo_slide +
     geom_text(data = star_df, aes(x = x, y = Inf, label = label),
               inherit.aes = FALSE, size = 6, vjust = 1.5) +
-    lab_rand(main_title,
-             paste0("Top (Positive) = enriched in model-PRESENTED random windows\n",
-                    sprintf(paste0("* = DiffLogo permutation p < 0.05 (1000 shuffles; ",
-                                   "n1 = %s, n2 = %s) | %s | Colours: ggseqlogo ",
-                                   "chemistry scheme (Acidic=#D62839, Basic=#255C99, ",
-                                   "Hydrophobic=#221E22, Polar=#5E239D, Neutral=#109648)"),
-                            format(n1, big.mark = ","), format(n2, big.mark = ","),
-                            scale_note)),
-             y_label)
+    lab_rand(main_title, NULL, y_label)
   ggsave(out_png, plot = p, width = 20, height = 5.5, dpi = 300)
   cat("Saved:", out_png, "\n")
 }
@@ -306,6 +297,23 @@ tib <- tibble(
 out_tsv <- file.path(OUT, "difflogo_random_pvalues.tsv")
 write_tsv(tib, out_tsv)
 cat("Saved:", out_tsv, "\n")
+
+# Caption for the differential figures (the prose removed from the plots at
+# user request — arrows/legends are added in the presentation layer).
+caption <- c(
+  sprintf(paste0("Differential sequence logos: model top 10%% vs bottom 10%% ",
+                 "of %s synthetic NetMHCpan binder windows (n1 = n2 = %s)."),
+          format(length(seqs_top) * 10, big.mark = ","),
+          format(n1, big.mark = ",")),
+  "Positive stack height (letters above 0) = enriched in the model's PRESENTED decile; negative (below 0) = enriched in the NOT-PRESENTED decile.",
+  "* marks DiffLogo permutation p < 0.05 (1000 label shuffles; gamma-fit null on the Shannon/JS divergence stack height).",
+  "NOTE: at n = 100k per group the test is overpowered — all 19 positions test significant. The effect sizes (js_divergence, max_abs_delta) rank the positions; see difflogo_random_pvalues.tsv.",
+  "Colours: ggseqlogo chemistry scheme (Acidic #D62839, Basic #255C99, Hydrophobic #221E22, Polar #5E239D, Neutral #109648).",
+  "Files: differential_logo_random.png (letters = difference in probability), differential_logo_random_difflogo.png (same scale + significance stars), differential_logo_random_difflogo_js.png (letters = JS divergence)."
+)
+out_caption <- file.path(OUT, "caption.txt")
+writeLines(caption, out_caption)
+cat("Saved:", out_caption, "\n")
 
 cat("\nPer-position summary (sorted by effect size):\n")
 print(as.data.frame(tib %>% arrange(desc(js_divergence))),
