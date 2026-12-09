@@ -5,14 +5,17 @@
 # (results/tables/cross_allele_matrix.{csv,json}, collected by
 #  49_cross_allele_matrix.py — all-default models, no Optuna).
 #
-# Figure A  results/figures/cross_allele/cross_allele_heatmap.{png,pdf}
+# Figure A  results/figures/cross_allele/cross_allele_heatmap_*.{png,pdf}
 #   Full "table plot": rows = modelling allele, cols = prediction data.
 #   Diagonal = within-allele nested-CV AUC (bold border + bold text);
-#   off-diagonal = external ensemble AUC. Piecewise colour scale,
-#   strictly lightening: viridis dark->teal->green over the transfer
-#   range (floor 0.5 = chance, cap 0.75), then orange -> yellow ->
-#   white over the native range (0.75-0.87); the 0.75 tick marks
-#   "native territory begins".
+#   off-diagonal = external ensemble AUC. TWO variants are rendered for
+#   side-by-side choice; the winner becomes the canonical
+#   cross_allele_heatmap.{png,pdf}, the loser is deleted:
+#     _mako_rocket — two viridis-family scales (ggnewscale): mako over
+#                   the transfer range 0.50-0.70, rocket over the
+#                   native range 0.70-0.90; every value fully resolved
+#     _viridis     — single classic viridis 0.50-0.90, one legend;
+#                   the diagonal reads as the saturated "native ceiling"
 #
 # Figure B  results/figures/cross_allele/a02_supertype_transfer.{png,pdf}
 #   Modelling within the A02 supertype, both directions: facets =
@@ -28,6 +31,9 @@
 #   env_r/bin/Rscript --vanilla src/investigation/51_cross_allele_heatmap.R
 
 library(tidyverse)
+if (!requireNamespace("ggnewscale", quietly = TRUE))
+  stop("Run install.packages('ggnewscale') — needed for the two-scale heatmap variant")
+library(ggnewscale)
 
 CSV    <- "results/tables/cross_allele_matrix.csv"
 DL_CSV <- "results/tables/a02_delong.csv"
@@ -67,47 +73,79 @@ long <- wide |>
   mutate(model   = factor(model,   levels = rev(ORDER)),
          dataset = factor(dataset, levels = ORDER))
 
-# ── Figure A: 13x13 heatmap ────────────────────────────────────────────
-# piecewise fill ramp, strictly lightening: viridis dark -> teal ->
-# green over the transfer range (floor = chance), then orange ->
-# yellow -> white over the native range; the 0.75 tick marks
-# "native territory begins"
-A_VIRIDIS <- viridisLite::viridis(12, end = 0.62)   # ends green, not yellow
-A_EXT     <- colorRampPalette(c("#F46D43", "#FDE725", "#FFFFFF"))(9)
-A_COLS    <- c(A_VIRIDIS, A_EXT)
-A_STOPS   <- c(seq(0.50, 0.75, length.out = 12), seq(0.75, 0.87, length.out = 10)[-1])
+# ── Figure A: 13x13 heatmap — two variants, side-by-side choice ──────
+diag    <- filter(long, model == dataset)
+offdiag <- filter(long, model != dataset)
 
-pA <- ggplot(long, aes(x = dataset, y = model, fill = auc)) +
-  geom_tile(color = "grey25", linewidth = 0.4) +
-  geom_tile(data = filter(long, model == dataset), fill = NA,
-            color = "black", linewidth = 1.1) +
-  geom_text(data = filter(long, model == dataset),
-            aes(label = sprintf("%.3f", auc)), size = 2.3,
-            fontface = "bold", color = "black") +
-  geom_text(data = filter(long, model != dataset, auc <= 0.65),
-            aes(label = sprintf("%.3f", auc)), size = 2.3, color = "white") +
-  geom_text(data = filter(long, model != dataset, auc > 0.65),
-            aes(label = sprintf("%.3f", auc)), size = 2.3, color = "black") +
-  scale_fill_gradientn(colours = A_COLS,
-                       values = (A_STOPS - 0.5) / 0.37,
-                       limits = c(0.5, 0.87),
-                       breaks = c(0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85),
-                       oob = scales::oob_squish, name = "AUC") +
-  scale_x_discrete(labels = pretty) +
-  scale_y_discrete(labels = pretty(rev(ORDER))) +
-  coord_fixed() +
-  labs(title = "Cross-allele generalization of HLA binder models",
-       x = "Prediction data", y = "Modelling allele") +
-  theme_minimal(base_size = 11) +
+hm_theme <- theme_minimal(base_size = 11) +
   theme(axis.text.x     = element_text(angle = 45, hjust = 1, size = 8.3),
          axis.text.y     = element_text(size = 8.3),
          panel.grid      = element_blank(),
          plot.title      = element_text(face = "bold", size = 12.5),
          legend.position = "right")
 
-ggsave(file.path(OUTDIR, "cross_allele_heatmap.png"), pA,
+# Variant 1 — mako (transfer range) + rocket (native range), both
+# options of scale_fill_viridis_c; every value fully resolved. mako
+# direction = -1 so the transfer scale ENDS dark, meeting rocket's
+# dark start — a continuous dark seam across the value gap
+pA1 <- ggplot() +
+  geom_tile(data = offdiag, aes(x = dataset, y = model, fill = auc),
+            color = "grey30", linewidth = 0.4) +
+  scale_fill_viridis_c("Cross-allele AUC", option = "mako", direction = -1,
+                       limits = c(0.5, 0.7), breaks = seq(0.5, 0.7, 0.05),
+                       oob = scales::oob_squish) +
+  new_scale_fill() +
+  geom_tile(data = diag, aes(x = dataset, y = model, fill = auc),
+            color = "black", linewidth = 1.1) +
+  scale_fill_viridis_c("Same-allele AUC", option = "rocket",
+                       limits = c(0.7, 0.9), breaks = seq(0.7, 0.9, 0.05)) +
+  geom_text(data = filter(offdiag, auc <= 0.6),
+            aes(x = dataset, y = model, label = sprintf("%.3f", auc)),
+            size = 2.3, color = "black") +
+  geom_text(data = filter(offdiag, auc > 0.6),
+            aes(x = dataset, y = model, label = sprintf("%.3f", auc)),
+            size = 2.3, color = "white") +
+  geom_text(data = filter(diag, auc <= 0.82),
+            aes(x = dataset, y = model, label = sprintf("%.3f", auc)),
+            size = 2.3, fontface = "bold", color = "white") +
+  geom_text(data = filter(diag, auc > 0.82),
+            aes(x = dataset, y = model, label = sprintf("%.3f", auc)),
+            size = 2.3, fontface = "bold", color = "black") +
+  scale_x_discrete(labels = pretty) +
+  scale_y_discrete(labels = pretty(rev(ORDER))) +
+  coord_fixed() +
+  labs(title = "Cross-allele generalization of HLA binder models",
+       x = "Prediction data", y = "Modelling allele") +
+  hm_theme
+
+# Variant 2 — single classic viridis 0.5-0.9, one legend; the
+# diagonal saturates toward the top as the "native ceiling"
+pA2 <- ggplot(long, aes(x = dataset, y = model, fill = auc)) +
+  geom_tile(color = "grey25", linewidth = 0.4) +
+  geom_tile(data = diag, fill = NA, color = "black", linewidth = 1.1) +
+  geom_text(data = diag,
+            aes(label = sprintf("%.3f", auc)), size = 2.3,
+            fontface = "bold", color = "black") +
+  geom_text(data = filter(offdiag, auc <= 0.62),
+            aes(label = sprintf("%.3f", auc)), size = 2.3, color = "white") +
+  geom_text(data = filter(offdiag, auc > 0.62),
+            aes(label = sprintf("%.3f", auc)), size = 2.3, color = "black") +
+  scale_fill_viridis_c("AUC", option = "D",
+                       limits = c(0.5, 0.9), breaks = seq(0.5, 0.9, 0.1)) +
+  scale_x_discrete(labels = pretty) +
+  scale_y_discrete(labels = pretty(rev(ORDER))) +
+  coord_fixed() +
+  labs(title = "Cross-allele generalization of HLA binder models",
+       x = "Prediction data", y = "Modelling allele") +
+  hm_theme
+
+ggsave(file.path(OUTDIR, "cross_allele_heatmap_mako_rocket.png"), pA1,
+       width = 10.2, height = 7.8, dpi = 300)
+ggsave(file.path(OUTDIR, "cross_allele_heatmap_mako_rocket.pdf"), pA1,
+       width = 10.2, height = 7.8)
+ggsave(file.path(OUTDIR, "cross_allele_heatmap_viridis.png"), pA2,
        width = 9.2, height = 7.8, dpi = 300)
-ggsave(file.path(OUTDIR, "cross_allele_heatmap.pdf"), pA,
+ggsave(file.path(OUTDIR, "cross_allele_heatmap_viridis.pdf"), pA2,
        width = 9.2, height = 7.8)
 
 # ── Figure B: A02-supertype modelling bars ─────────────────────────────
@@ -179,7 +217,9 @@ print(dl |> transmute(facet = paste0(pretty(dataset), " data"),
                       sig = star(p_delong), p = signif(p_delong, 2),
                       ci95 = sprintf("[%.4f, %.4f]", ci95_lo, ci95_hi)))
 cat("\nSaved:\n",
-    file.path(OUTDIR, "cross_allele_heatmap.png"), "\n",
-    file.path(OUTDIR, "cross_allele_heatmap.pdf"), "\n",
+    file.path(OUTDIR, "cross_allele_heatmap_mako_rocket.png"), "\n",
+    file.path(OUTDIR, "cross_allele_heatmap_mako_rocket.pdf"), "\n",
+    file.path(OUTDIR, "cross_allele_heatmap_viridis.png"), "\n",
+    file.path(OUTDIR, "cross_allele_heatmap_viridis.pdf"), "\n",
     file.path(OUTDIR, "a02_supertype_transfer.png"), "\n",
     file.path(OUTDIR, "a02_supertype_transfer.pdf"), "\n", sep = "")
