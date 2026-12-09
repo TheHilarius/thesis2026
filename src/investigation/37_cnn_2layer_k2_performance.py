@@ -2,8 +2,8 @@
 """37_cnn_2layer_k2_performance.py — 2-layer CNN layer-2 kernel sweep (k1 data-driven).
 
 Bars left to right: k2 = 3, 5, 7, 9, ..., 19 (k1 and C read from the JSONs,
-2 hidden layers), plus ONE leading grey reference bar: the 1-layer previous
-accumulated winner (--ref-json; e.g. channel-sweep k19 c32).
+2 hidden layers), plus ONE leading grey bold reference bar: the accumulated
+champion (--ref-json; e.g. 1-layer k19 c128).
 Bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
 concatenated outer-fold predictions — the same vector DeLong tests);
 error bars = std of the 6 outer-fold AUCs.
@@ -11,13 +11,14 @@ error bars = std of the 6 outer-fold AUCs.
 Statistical protocol (pooled OOF DeLong, same as 35_cnn_kernel_performance.py
 / 18_encodings_sweep_delong.py / 15_padmode_significance.py):
   * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
-    correction within the vs-ref family; brackets drawn ONLY for
-    significant pairs. CASCADE RULE: the anchor is the 1-layer ref bar
-    (previous accumulated winner), NOT the in-sweep best k2; pooled rows
-    are identical, so the paired test is valid.
+    correction within the vs-ref family. CASCADE RULE: the anchor is the
+    accumulated champion bar (1-layer ref, e.g. k19 c128) — a champion
+    test: does any 2-layer @ this channel count beat the standing champion?
+    Pooled rows are identical, so the paired test is valid.
   * Full all-pairs DeLong table written for later digging (36 pairs over 9 k2 values).
-  * In-sweep champion k2 (best pooled; pin via --anchor) highlighted with
-    bold edge + champion label — but the DeLong family hangs from the ref.
+  * Brackets ALWAYS drawn (user review #2): bold black + stars when
+    significant (Holm), light gray with p_adj printed when ns — an all-ns
+    family stays visible on the plot.
 
 Inputs: cv_results_*.json files from the k2-sweep run dirs. Group key is
 config.hyperparameters.kernel2 (channels-aware: also records
@@ -375,12 +376,45 @@ def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
                 ha="center", va="bottom", fontsize=fontsize)
 
 
+def _champion_brackets(ax, fam, k_to_x, anchor_x, values, alpha=0.05, fontsize=6.5):
+    """ALWAYS-drawn vs-anchor brackets (user review #2): every pair in the
+    family gets a bracket — bold black + stars when significant (Holm),
+    light gray with the p_adj value printed when non-significant, so an
+    all-ns family is still visible on the plot. Widest span on top; fits
+    under y=0.97 on the 0-1 axis."""
+    if not fam:
+        return
+    pairs = []
+    for pr in fam:
+        xa, xb = sorted((k_to_x[pr["k2"]], anchor_x))
+        pairs.append((xa, xb, pr["p"], pr["p_adj"], pr["p_adj"] < alpha))
+    pairs.sort(key=lambda t: -abs(t[1] - t[0]))
+    y0 = max(values) * 1.08
+    max_lvl = len(pairs)
+    headroom = 0.97 - y0 - max(values) * 0.03
+    step = (min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
+            if max_lvl > 1 else max(values) * 0.085)
+    if step < max(values) * 0.05:
+        fontsize = 6.0
+    for lvl, (xa, xb, p, p_adj, sig) in enumerate(pairs):
+        y_br = y0 + lvl * step
+        col = "black" if sig else "0.55"
+        lw = 1.1 if sig else 0.7
+        ax.plot([xa, xa, xb, xb], [y_br * 0.985, y_br, y_br, y_br * 0.985],
+                color=col, lw=lw)
+        txt = (f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})" if sig
+               else f"ns (p_adj={p_adj:.2g})")
+        ax.text((xa + xb) / 2, y_br + step * 0.12, txt,
+                ha="center", va="bottom", fontsize=fontsize,
+                color=col, fontweight="bold" if sig else "normal")
+
+
 def main():
     ap = argparse.ArgumentParser(description="2-layer CNN k2 sweep (k1 data-driven): pooled-OOF AUC bars + DeLong vs 1-layer ref (cascade rule)")
     ap.add_argument("--anchor", default="auto",
-                    help="in-sweep champion k2 to highlight (e.g. k13; default "
-                         "auto = pooled best). DeLong family anchors at the "
-                         "1-layer ref (cascade rule), not at this champion.")
+                    help="best 2-layer k2 to label (e.g. k13; default auto = "
+                         "pooled best). DeLong family anchors at the ref bar "
+                         "= accumulated champion (cascade rule).")
     ap.add_argument("--run-dirs", nargs="*", default=None,
                     help="run dirs holding cv_results JSONs (default: auto-find runs/cnn_2layer_k17_k2_*/models/cnn)")
     ap.add_argument("--runtag", default="cnn_depth_curve")
@@ -489,10 +523,10 @@ def main():
         ref["pooled_auc"] = pooled
         print(f"  ref     {ref['model_key']:<22} pooled AUC={pooled:.4f} "
               f"fold-std={ref['fold_std']:.4f} n_params={ref['n_params']}  "
-              f"{Path(ref['file']).name} (prev winner; DeLong anchor)")
+              f"{Path(ref['file']).name} (accumulated champion; DeLong anchor)")
     champion_k = (anchor_k if anchor_k is not None
                   else max(present, key=lambda k: by_k2[k]["pooled_auc"]))
-    print(f"  in-sweep champion: k{champion_k} "
+    print(f"  best 2-layer: k{champion_k} "
           f"(pooled AUC={by_k2[champion_k]['pooled_auc']:.4f})")
 
     # ── DeLong family (cascade rule): each k2 vs the 1-layer ref (delta =
@@ -503,7 +537,7 @@ def main():
         pa = ref["probs"]
         ref_name = (f"cnn_simple_k{ref['kernel1']}_c{ref['channels']}"
                     if ref["kernel1"] is not None else ref["model_key"])
-        anchor_desc = f"1-layer ref k{ref['kernel1']} c{ref['channels']} (prev winner)"
+        anchor_desc = f"1-layer k{ref['kernel1']} c{ref['channels']} (accumulated champion)"
         fam = []
         for k in present:
             auc_k, auc_r, d, se, z, p = delong_full(y, by_k2[k]["probs"], pa)
@@ -560,31 +594,25 @@ def main():
     vals = [c["pooled_auc"] for c in cols]
     errs = [c["fold_std"] for c in cols]
     if ref is not None:
-        labels = [f"1-layer\nk{ref['kernel1']} C{ref['channels']}\n(prev winner)"] + [
-            f"k{k}\n(champion)" if k == champion_k else f"k{k}" for k in present]
+        labels = [f"1-layer\nk{ref['kernel1']} c{ref['channels']}\n(accumulated champion)"] + [
+            f"k{k}\n(best 2-layer)" if k == champion_k else f"k{k}" for k in present]
     else:
-        labels = [f"k{k}\n(champion)" if k == champion_k else f"k{k}" for k in present]
+        labels = [f"k{k}\n(best 2-layer)" if k == champion_k else f"k{k}" for k in present]
 
     fig, ax = plt.subplots(figsize=(max(10, len(cols) * 1.1), 5.8))
     for x, c in zip(xs, cols):
         v, e = c["pooled_auc"], c["fold_std"]
-        if c is ref:
+        if c is ref:  # accumulated champion: bold edge on the grey ref bar
             ax.bar(x, v, yerr=e, capsize=3, width=0.62, color="#B0B0B0",
-                   hatch="///", edgecolor="black", linewidth=0.8)
+                   hatch="///", edgecolor="black", linewidth=2.5)
         else:
             ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-                   edgecolor="black", linewidth=2.0 if c["k2"] == champion_k else 0.6)
+                   edgecolor="black", linewidth=0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
     anchor_x = 0 if ref_matched else k_to_x[champion_k]
-    pairs = []
-    for pr in fam:
-        if pr["p_adj"] >= args.alpha:
-            continue
-        xa, xb = sorted((k_to_x[pr["k2"]], anchor_x))
-        pairs.append((xa, xb, pr["p"], pr["p_adj"]))
-    _padmode_brackets(ax, pairs, vals)
+    _champion_brackets(ax, fam, k_to_x, anchor_x, vals, args.alpha)
     ax.set_xticks(xs)
     ax.set_xticklabels(labels, fontsize=9)
     ax.set_ylabel("AUC-ROC (pooled OOF; error bars = outer-fold std)")
@@ -593,11 +621,11 @@ def main():
     ax.grid(axis="y", alpha=0.3)
     if ref is not None:
         ax.set_title(f"2-layer CNN k2 sweep at k1={k1_fix} on {args.data_label} windows\n"
-                     f"(DeLong anchor: 1-layer k{ref['kernel1']} c{ref['channels']} "
-                     f"prev winner; champion k{champion_k} bold)", fontsize=12)
+                     f"(champion test: each k2 vs 1-layer k{ref['kernel1']} "
+                     f"c{ref['channels']} accumulated champion)", fontsize=12)
     else:
         ax.set_title(f"2-layer CNN k2 sweep at k1={k1_fix} on {args.data_label} windows "
-                     f"(champion k{champion_k})", fontsize=12)
+                     f"(best 2-layer k{champion_k})", fontsize=12)
     fig.tight_layout()
     png = plots_dir / "cnn_2layer_k2_auc.png"
     fig.savefig(png, dpi=150, bbox_inches="tight")
@@ -804,13 +832,15 @@ def main():
     cap = (f"2-layer CNN layer-2 kernel sweep at k1={k1_fix} on {args.data_label} windows "
            "(ESM-C-300M, naive GAP). Bars: pooled out-of-fold AUC over "
            "6 outer buckets (same vector DeLong tests); error bars: std of "
-           "the 6 outer-fold AUCs. Grey hatched bar: previous accumulated "
-           "winner (1-layer "
+           "the 6 outer-fold AUCs. Grey hatched bold bar: the accumulated "
+           "champion (1-layer "
            + (f"k{ref['kernel1']} c{ref['channels']})" if ref is not None else "ref)")
-           + " — the DeLong anchor (cascade rule; identical pooled rows, so "
-           "the paired test is valid). Brackets: paired DeLong of each k2 "
-           "vs this anchor (Holm-adjusted, significant pairs only). In-sweep "
-           f"champion k{champion_k} marked bold + labelled. "
+           + " — the anchor of the champion test (identical pooled rows, so "
+           "the paired test is valid). Brackets: paired DeLong of EVERY k2 "
+           "vs this champion, always drawn (Holm-adjusted): bold black + "
+           "stars when significant, light gray with p_adj when ns — the "
+           "2-layer beats the champion only if a BLACK bracket appears. "
+           f"Best 2-layer k{champion_k} labelled. "
            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     if of_k2s:
         cap += (" Overfit panels: per-k2 mean train-loss (left axis) vs val "
