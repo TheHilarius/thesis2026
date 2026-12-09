@@ -1649,9 +1649,12 @@ matrix_encode_position <- function(df, pos_col, mat) {
 # 0201 helpers return the legacy flat strings byte-identical; every other
 # tag derives its paths from the tag itself (hla_a0301 -> HLA-A03:01,
 # data/processed/hla_a0301/, data/raw/fasta/hla_a0301_positives_only.fasta).
-ALLELE_TAGS <- c("hla0201", "hla_a0101", "hla_a0207", "hla_a0301", "hla_a2402",
-                 "hla_a2902", "hla_a3001", "hla_b0702", "hla_b0801", "hla_b1501",
-                 "hla_b2705", "hla_b4402", "hla_b5701")
+ALLELE_TAGS <- c("hla0201", "hla_a0101", "hla_a0207",
+                 "hla_a0202", "hla_a0203", "hla_a0204", "hla_a0205",
+                 "hla_a0206", "hla_a0211",
+                 "hla_a0301", "hla_a2402", "hla_a2902", "hla_a3001",
+                 "hla_b0702", "hla_b0801", "hla_b1501", "hla_b2705",
+                 "hla_b4402", "hla_b5701")
 
 parse_allele_arg <- function() {
   # Runners (run_pipeline.R) set ALLELE_TAG for sourced steps; direct

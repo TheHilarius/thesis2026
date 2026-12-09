@@ -4,8 +4,8 @@
 #SBATCH --cpus-per-task=10
 #SBATCH --mem=32G
 #SBATCH --time=24:00:00
-#SBATCH --output=logs/netmhcpan/allele_nmpan_%j.out
-#SBATCH --error=logs/netmhcpan/allele_nmpan_%j.err
+#SBATCH --output=logs/netmhcpan_581/allele_nmpan_%j.out
+#SBATCH --error=logs/netmhcpan_581/allele_nmpan_%j.err
 
 # Generic per-allele netMHCpan Slurm wrapper (a0101 recipe, parameterized).
 # https://docs/hla_a0101_run_recipe.md (Stage A step 4)
@@ -22,8 +22,8 @@
 #     sbatch --export=ALL src/run/run_netmhcpan_allele_slurm.sh
 # NMPAN_DIR is only needed if netMHCpan is not on the compute node's
 # default PATH (batch shells do not source your login-shell PATH).
-# Valid tags: hla_a0101 hla_a0207 hla_a0301 hla_a2402 hla_a2902 hla_a3001
-#             hla_b0702 hla_b0801 hla_b1501 hla_b2705 hla_b4402 hla_b5701
+# Valid tags: hla_a0101 hla_a0202 hla_a0203 hla_a0204 hla_a0205 hla_a0206
+#             hla_a0207 hla_a0211 hla_a0301 hla_a2402 hla_a2902 hla_a3001
 #
 # Inputs:
 #   data/raw/fasta/<T>_batches/batch_*.fasta   (src/util/batch_fasta.py, 50/batch;
@@ -42,7 +42,8 @@ cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 # ── Allele resolution ───────────────────────────────────────────────────────
 ALLELE_TAG="${ALLELE_TAG:-}"
 case "${ALLELE_TAG}" in
-    hla_a0101|hla_a0207|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
+    hla_a0101|hla_a0202|hla_a0203|hla_a0204|hla_a0205|hla_a0206|\
+    hla_a0207|hla_a0211|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
     hla_b0702|hla_b0801|hla_b1501|hla_b2705|hla_b4402|hla_b5701) ;;
     *) echo "[FATAL] ALLELE_TAG not set or invalid: '${ALLELE_TAG}'"
        echo "        Resubmit with e.g. ALLELE_TAG=hla_a0301 sbatch --export=ALL $0"
@@ -70,7 +71,7 @@ if [ ! -d "${BATCHES}" ]; then
     exit 1
 fi
 
-mkdir -p "${OUTDIR}" logs/netmhcpan
+mkdir -p "${OUTDIR}" logs/netmhcpan_581
 
 # ── Receipt header ───────────────────────────────────────────────────────────
 echo "=== netMHCpan ${ALLELE_TAG} — Slurm receipt ==="

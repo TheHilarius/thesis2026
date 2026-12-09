@@ -32,7 +32,8 @@
 #   ALLELE_TAG=hla_b0702 bash src/run/run_train_allele_slurm.sh --submit --features blosum50
 #   ALLELE_TAG=hla_b0702 bash src/run/run_train_allele_slurm.sh --submit --model rf --features handcrafted
 #   ALLELE_TAG=hla_b0702 bash src/run/run_train_allele_slurm.sh --submit --class-weights none   # ablation
-# Valid tags: hla_a0101 hla_a0207 hla_a0301 hla_a2402 hla_a2902 hla_a3001
+# Valid tags: hla_a0101 hla_a0202 hla_a0203 hla_a0204 hla_a0205 hla_a0206
+#             hla_a0207 hla_a0211 hla_a0301 hla_a2402 hla_a2902 hla_a3001
 #             hla_b0702 hla_b0801 hla_b1501 hla_b2705 hla_b4402 hla_b5701
 # Options:
 #   --model M        MODEL_REGISTRY key (default xgb)
@@ -51,7 +52,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 ALLELE_TAG="${ALLELE_TAG:-}"
 case "${ALLELE_TAG}" in
-    hla_a0101|hla_a0207|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
+    hla_a0101|hla_a0202|hla_a0203|hla_a0204|hla_a0205|hla_a0206|\
+    hla_a0207|hla_a0211|hla_a0301|hla_a2402|hla_a2902|hla_a3001|\
     hla_b0702|hla_b0801|hla_b1501|hla_b2705|hla_b4402|hla_b5701) ;;
     *) echo "[FATAL] set ALLELE_TAG (e.g. hla_b0702), got: '${ALLELE_TAG}'"
        echo "        Resubmit with ALLELE_TAG=<tag> bash $0 --submit ..."

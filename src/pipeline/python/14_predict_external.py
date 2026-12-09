@@ -93,7 +93,8 @@ from sklearn.metrics import confusion_matrix, roc_auc_score, roc_curve
 # THESIS_ALLELE allowlist in config.py. 0201-trained tags are UNPREFIXED
 # and can never score the a0201 dataset.
 REVERSE_ALLELE_PREFIXES = (
-    "a0101", "a0207", "a0301", "a2402", "a2902", "a3001",
+    "a0101", "a0202", "a0203", "a0204", "a0205", "a0206",
+    "a0207", "a0211", "a0301", "a2402", "a2902", "a3001",
     "b0702", "b0801", "b1501", "b2705", "b4402", "b5701",
 )
 
