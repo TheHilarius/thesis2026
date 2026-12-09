@@ -76,6 +76,7 @@ def main(args=None):
     print(f"Downloading from UniProt in {len(batches)} batches (includeIsoform=true)...")
 
     total_downloaded = 0
+    failed_batches = []
     with open(output_fasta, "w") as out_f:
         for i, batch in enumerate(batches, 1):
             # Query string for the entire batch, e.g. accession:O14730 OR accession:O15042 (etc.)
@@ -87,26 +88,57 @@ def main(args=None):
                 "includeIsoform": "true", # Also return isoform entries
             }
 
-            try:
-                # Get from Uniprot Rest API
-                response = requests.get(url, params=params, timeout=30)
-                response.raise_for_status()
+            # Retry with backoff: UniProt rate-limits (HTTP 429) bursts.
+            # A failed batch must NEVER be skipped silently — this FASTA
+            # feeds netMHCpan, so a hole means a silently incomplete
+            # protein set downstream.
+            fasta_data = None
+            for attempt in range(5):
+                try:
+                    # Get from Uniprot Rest API
+                    response = requests.get(url, params=params, timeout=60)
+                    response.raise_for_status()
+                    fasta_data = response.text
+                    break
+                except Exception as e:
+                    wait = 10 * 2 ** attempt          # 10, 20, 40, 80 s
+                    resp = getattr(e, "response", None)
+                    if resp is not None:
+                        try:
+                            wait = max(wait, int(resp.headers.get("Retry-After", 0)))
+                        except (TypeError, ValueError):
+                            pass
+                    if attempt < 4:
+                        print(f"  batch {i}: {e} — retrying in {wait}s "
+                              f"(attempt {attempt + 2}/5)")
+                        time.sleep(wait)
+                    else:
+                        print(f"[ERROR] batch {i} failed after 5 attempts: {e}")
+                        failed_batches.append(i)
+            if fasta_data is None:
+                continue
 
-                fasta_data = response.text
-                if fasta_data.strip():
-                    out_f.write(fasta_data)
-                    # Only write if content is non-empty
-                    if not fasta_data.endswith("\n"):
-                        out_f.write("\n")
-                    total_downloaded += fasta_data.count(">")
+            if fasta_data.strip():
+                out_f.write(fasta_data)
+                # Only write if content is non-empty
+                if not fasta_data.endswith("\n"):
+                    out_f.write("\n")
+                total_downloaded += fasta_data.count(">")
 
-                # Print statement for every 10-batch progress
-                if i % 10 == 0 or i == len(batches):
-                    print(f"  Batch {i}/{len(batches)} ({total_downloaded} sequences so far)")
-                time.sleep(1)
+            # Print statement for every 10-batch progress
+            if i % 10 == 0 or i == len(batches):
+                print(f"  Batch {i}/{len(batches)} ({total_downloaded} sequences so far)")
+            time.sleep(2)
 
-            except Exception as e:
-                print(f"[ERROR] Failed to fetch batch {i}: {e}")
+    # Fail LOUD: never leave a partial FASTA on disk — downstream
+    # (batch_fasta -> netMHCpan) would otherwise build on a silent hole.
+    if failed_batches:
+        Path(output_fasta).unlink(missing_ok=True)
+        print(f"[FATAL] {len(failed_batches)} batch(es) failed all retries "
+              f"({failed_batches}); partial output DELETED. UniProt rate "
+              f"limit or network issue — wait a minute and rerun this "
+              f"allele's fetch (it rewrites from scratch).")
+        sys.exit(1)
 
     print(f"\n=== SUMMARY ===")
     print(f"Queried:             {len(unique_ids)} IDs")
