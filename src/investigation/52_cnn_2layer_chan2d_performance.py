@@ -25,7 +25,7 @@ tag _c{A}x{B}_. Latest timestamp wins per (c1,c2).
 
 Outputs (default --runtag cnn_2layer_chan2d):
     runs/<runtag>/plots/cnn_2layer_chan2d_heatmap.png   (c1 x c2 grid, annotated)
-    runs/<runtag>/plots/cnn_2layer_chan2d_auc.png       (bars by pooled AUC, brackets vs winner)
+    runs/<runtag>/plots/cnn_2layer_chan2d_auc.png       (bars by pooled AUC, grey prev-winner baseline bar, brackets vs winner)
     runs/<runtag>/plots/cnn_2layer_chan2d_auc.csv      (bar values)
     runs/<runtag>/results/cnn_2layer_chan2d_summary.csv        (c1,c2,pooled,fold_std,n_params,file)
     runs/<runtag>/results/cnn_2layer_chan2d_delong_stats.tsv   (vs-winner, Holm)
@@ -593,20 +593,43 @@ def main():
         print(f"  asymmetry (c1x c2 minus c2x c1, upper triangle): mean "
               f"{float(np.mean(sym)):+.4f}")
 
+    # baseline bar: previous accumulated winner of the 2-layer family
+    # (equal-channels k2-sweep point, ref2), gray hatched, bars-only
+    base = None
+    if ref2 is not None and len(ref2["y"]) == len(y) and (ref2["y"] == y).all():
+        base_auc = float(roc_auc_score(y, ref2["probs"]))
+        base = {"auc": base_auc, "std": ref2["fold_std"],
+                "label": (f"prev winner\n(k{ref2['kernel1']},{ref2['kernel2']}) "
+                          f"c{ref2['channels']}\n= {base_auc:.4f}")}
+        print(f"  baseline bar: prev winner (k{ref2['kernel1']},{ref2['kernel2']}) "
+              f"c{ref2['channels']} pooled AUC={base_auc:.4f}")
+    off = 1 if base is not None else 0
+
     # bars, ordered by pooled AUC desc (winner first)
-    xs = list(range(len(ranked)))
+    xs = list(range(off, off + len(ranked)))
     vals = [pooled[p] for p in ranked]
     errs = [by_pair[p]["fold_std"] for p in ranked]
-    labels = [f"c{p[0]}x{p[1]}\n(anchor)" if p == winner else f"c{p[0]}x{p[1]}"
+    labels = [f"c{p[0]}x{p[1]}\n(winner)" if p == winner else f"c{p[0]}x{p[1]}"
               for p in ranked]
-    fig, ax = plt.subplots(figsize=(max(11, len(ranked) * 0.95), 5.8))
+    if base is not None:
+        labels = [base["label"]] + labels
+        vals_plot = [base["auc"]] + vals
+        errs_plot = [base["std"]] + errs
+    else:
+        vals_plot, errs_plot = vals, errs
+    fig, ax = plt.subplots(figsize=(max(11, (len(ranked) + off) * 0.95), 5.8))
+    if base is not None:
+        ax.bar(0, base["auc"], yerr=base["std"], capsize=3, width=0.72,
+               color="#B0B0B0", hatch="///", edgecolor="black", linewidth=0.8)
+        ax.text(0, base["auc"] + base["std"] + 0.006, f"{base['auc']:.3f}",
+                ha="center", fontsize=7.5, fontweight="bold")
     for x, p, v, e in zip(xs, ranked, vals, errs):
         ax.bar(x, v, yerr=e, capsize=3, width=0.72, color=C_ESMC,
                edgecolor="black", linewidth=2.2 if p == winner else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=7.5,
                 fontweight="bold")
-    x_to_rank = {p: i for i, p in enumerate(ranked)}
+    x_to_rank = {p: i + off for i, p in enumerate(ranked)}
     pairs = []
     for pr in fam:
         if pr["p_adj"] >= args.alpha:
@@ -614,17 +637,25 @@ def main():
         combo = (pr["c1"], pr["c2"])
         xa, xb = sorted((x_to_rank[combo], x_to_rank[winner]))
         pairs.append((xa, xb, pr["p"], pr["p_adj"]))
-    _padmode_brackets(ax, pairs, vals)
-    ax.set_xticks(xs)
+    _padmode_brackets(ax, pairs, vals_plot)
+    ax.set_xticks(list(range(off + len(ranked))))
     ax.set_xticklabels(labels, fontsize=8)
     ax.set_ylabel("AUC-ROC (pooled OOF; error bars = outer-fold std)")
     ax.set_ylim(0, 1.0)
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"2-layer CNN channel-grid combos at k1={k1}, k2={k2} "
-                 f"on {args.data_label} windows\n"
-                 f"(bars sorted by pooled OOF AUC; brackets: paired DeLong vs "
-                 f"winner c{winner[0]}x{winner[1]}, Holm-adjusted)", fontsize=11)
+    if base is not None:
+        ax.set_title(f"2-layer CNN channel-grid combos at k1={k1}, k2={k2} "
+                     f"on {args.data_label} windows\n"
+                     f"(bars sorted by pooled OOF AUC; grey = prev winner "
+                     f"(k{ref2['kernel1']},{ref2['kernel2']}) c{ref2['channels']}; "
+                     f"brackets: paired DeLong vs winner c{winner[0]}x{winner[1]}, "
+                     "Holm-adjusted)", fontsize=11)
+    else:
+        ax.set_title(f"2-layer CNN channel-grid combos at k1={k1}, k2={k2} "
+                     f"on {args.data_label} windows\n"
+                     f"(bars sorted by pooled OOF AUC; brackets: paired DeLong vs "
+                     f"winner c{winner[0]}x{winner[1]}, Holm-adjusted)", fontsize=11)
     fig.tight_layout()
     auc_png = plots_dir / "cnn_2layer_chan2d_auc.png"
     fig.savefig(auc_png, dpi=150, bbox_inches="tight")
@@ -638,6 +669,13 @@ def main():
                                            "pooled_auc", "fold_std", "n_params",
                                            "anchor", "file"])
         w.writeheader()
+        if base is not None:
+            w.writerow({"c1": "", "c2": "", "combo": "baseline_prev_winner",
+                        "model_key": ref2["model_key"],
+                        "pooled_auc": f"{base['auc']:.6f}",
+                        "fold_std": f"{base['std']:.6f}",
+                        "n_params": ref2["n_params"], "anchor": False,
+                        "file": Path(ref2["file"]).name})
         for p in ranked:
             rec = by_pair[p]
             w.writerow({"c1": p[0], "c2": p[1], "combo": f"c{p[0]}x{p[1]}",
@@ -743,10 +781,17 @@ def main():
            f"{args.data_label} windows (ESM-C-300M, naive GAP). Heatmap cells: "
            "pooled out-of-fold AUC over 6 outer buckets \u00b1 outer-fold std "
            "(same vector DeLong tests); black box = pooled winner. Bars: same "
-           "values sorted, brackets = paired DeLong vs winner "
+           "values sorted, plus a grey hatched baseline bar = previous "
+           "accumulated winner of the 2-layer family "
+           + (f"((k{ref2['kernel1']},{ref2['kernel2']}) equal-channels "
+              f"c{ref2['channels']}, pooled {base['auc']:.4f}). "
+              if base is not None else "(unavailable). ")
+           + "Brackets = paired DeLong vs winner "
            f"c{winner[0]}x{winner[1]} (Holm-adjusted, significant pairs only). "
-           "Ref rows (paired pooled DeLong, no Holm): winner vs 1-layer k19 "
-           "c128 champion; winner vs equal-channels k2-sweep point; grid "
+           "Ref rows (paired pooled DeLong, no Holm): winner vs 1-layer "
+           + (f"k{ref1['kernel1']} c{ref1['channels']} champion; "
+              if ref1 is not None else "champion; ")
+           + "winner vs equal-channels k2-sweep point; grid "
            "diagonal vs that same point (reproduction noise). "
            "y-axis 0-1 on bars; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     print("\n" + "=" * 60 + "\n  CAPTION (paste below the figure):\n" + "=" * 60)

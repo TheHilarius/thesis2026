@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""36_cnn_channel_performance.py — 1-layer CNN channel sweep at k17 on flank5-19mer.
+"""36_cnn_channel_performance.py — 1-layer CNN channel sweep (kernel data-driven).
 
-Bars left to right: C8, C16, C32, C64, C128 (k=17 fixed, 1 hidden layer).
+Bars left to right: C8, C16, C32, C64, C128 (1 hidden layer; sweep kernel
+read from the JSONs — config.hyperparameters.kernel, model-key fallback).
 Bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
 concatenated outer-fold predictions — the same vector DeLong tests);
 error bars = std of the 6 outer-fold AUCs.
@@ -10,7 +11,9 @@ Statistical protocol (pooled OOF DeLong, same as 35_cnn_kernel_performance.py
 / 18_encodings_sweep_delong.py / 15_padmode_significance.py):
   * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
     correction within the vs-anchor family; brackets drawn ONLY for
-    significant pairs.
+    significant pairs. CASCADE RULE: --anchor is the PREVIOUS accumulated
+    winner (e.g. c32 = kernel-curve config), NOT the in-sweep best; the
+    in-sweep champion is additionally highlighted (bold edge + label).
   * Full all-pairs DeLong table written for later digging (10 pairs).
 
 Inputs: cv_results_*.json files from the channel-sweep run dirs. All JSONs
@@ -154,6 +157,24 @@ def fmt_p_pair(p, p_adj):
 
 
 # ── loading ───────────────────────────────────────────────────────────────
+def _int_or_none(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def kernel_of_record(r):
+    """Sweep kernel for data-driven titles: hyp kernel, model-key fallback."""
+    cfg = r.get("config") or {}
+    hyp = cfg.get("hyperparameters") or {}
+    k = _int_or_none(hyp.get("kernel", cfg.get("kernel")))
+    if k is None:
+        m = re.search(r"k(\d+)$", str(r.get("model_key", "")))
+        k = int(m.group(1)) if m else None
+    return k
+
+
 def channel_of_record(r, path):
     """Authoritative C: config.hyperparameters.channels (= channels_override);
     fallback: _c{N}_ tag in filename. Returns int or None."""
@@ -211,6 +232,7 @@ def load_channel_json(path):
     c = channel_of_record(r, path)
     if c is None:
         return None
+    k_fix = kernel_of_record(r)
     ovp = r.get("outer_val_predictions", {})
     folds = sorted(ovp.keys(), key=lambda x: int(x)) if isinstance(ovp, dict) \
         else list(range(len(ovp)))
@@ -247,6 +269,7 @@ def load_channel_json(path):
     n_params = cfg.get("n_params", hyp.get("n_params", ""))
     return {
         "channel": c,
+        "kernel": k_fix,
         "model_key": r.get("model_key", ""),
         "n_params": n_params,
         "y": np.concatenate(y_parts),
@@ -286,7 +309,9 @@ def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
 def main():
     ap = argparse.ArgumentParser(description="CNN channel sweep at k17: pooled-OOF AUC bars + DeLong vs anchor")
     ap.add_argument("--anchor", required=True,
-                    help="REQUIRED anchor channels, e.g. 32, c32. No default — decided per run.")
+                    help="REQUIRED DeLong anchor channel = PREVIOUS accumulated "
+                         "winner (cascade rule), e.g. 32, c32. In-sweep champion "
+                         "is highlighted separately.")
     ap.add_argument("--run-dirs", nargs="*", default=None,
                     help="run dirs holding cv_results JSONs (default: auto-find runs/cnn_channels_k17_*/models/cnn)")
     ap.add_argument("--runtag", default="cnn_channels_curve")
@@ -333,6 +358,11 @@ def main():
     if anchor_c not in by_channel:
         raise SystemExit(f"--anchor c{anchor_c} not among loaded channels "
                          f"{sorted(by_channel)} — check anchor spelling / run completeness.")
+    kernels = {by_channel[c]["kernel"] for c in present}
+    if None in kernels or len(kernels) != 1:
+        raise SystemExit(f"Inconsistent/missing kernels across channel JSONs: "
+                         f"{sorted(kernels, key=str)} — data-driven title needs one kernel.")
+    k_fix = kernels.pop()
 
     # row-identity check: all channels must share the same pooled y_true
     ref_y = by_channel[present[0]]["y"]
@@ -356,6 +386,9 @@ def main():
         summary.append(rec)
         print(f"  c{c:<4} {rec['model_key']:<15} pooled AUC={pooled:.4f} "
               f"fold-std={rec['fold_std']:.4f} n_params={rec['n_params']}  {Path(rec['file']).name}")
+    champion_c = max(present, key=lambda c: by_channel[c]["pooled_auc"])
+    print(f"  in-sweep champion: c{champion_c} "
+          f"(pooled AUC={by_channel[champion_c]['pooled_auc']:.4f})")
 
     # ── DeLong family: each channel vs anchor (delta = channel − anchor) ──
     pa = by_channel[anchor_c]["probs"]
@@ -364,12 +397,13 @@ def main():
         if c == anchor_c:
             continue
         auc_c, auc_a, d, se, z, p = delong_full(y, by_channel[c]["probs"], pa)
-        fam.append(dict(channel=c, anchor=anchor_c, name_a=f"cnn_simple_k17_c{c}",
-                        name_b=f"cnn_simple_k17_c{anchor_c}",
+        fam.append(dict(channel=c, anchor=anchor_c, name_a=f"cnn_simple_k{k_fix}_c{c}",
+                        name_b=f"cnn_simple_k{k_fix}_c{anchor_c}",
                         auc_a=auc_c, auc_b=auc_a, delta=d, se=se, z=z, p=p))
     holm_family(fam)
     nsig = sum(1 for pr in fam if pr["p_adj"] < args.alpha)
-    print(f"\nvs-anchor family (anchor c{anchor_c}): {len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    print(f"\nvs-anchor family (anchor c{anchor_c} = previous accumulated winner, "
+          f"kernel k{k_fix}): {len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
     for pr in sorted(fam, key=lambda r: r["channel"]):
         print(f"  c{pr['channel']:>3} vs c{anchor_c}: delta={pr['delta']:+.4f} "
               f"se={pr['se']:.5f} p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
@@ -382,8 +416,8 @@ def main():
             delta = auc_b - auc_a  # reported as larger-C minus smaller-C
             z = float(delta / se) if se > 0 else 0.0
             allpairs.append(dict(channel_a=ca, channel_b=cb,
-                                 name_a=f"cnn_simple_k17_c{ca}",
-                                 name_b=f"cnn_simple_k17_c{cb}",
+                                 name_a=f"cnn_simple_k{k_fix}_c{ca}",
+                                 name_b=f"cnn_simple_k{k_fix}_c{cb}",
                                  auc_a=auc_a, auc_b=auc_b, delta=delta,
                                  se=se, z=z, p=p))
     holm_family(allpairs)
@@ -401,13 +435,23 @@ def main():
     c_to_x = {c: x for x, c in enumerate(present)}
     vals = [by_channel[c]["pooled_auc"] for c in present]
     errs = [by_channel[c]["fold_std"] for c in present]
-    labels = [f"c{c}\n(anchor)" if c == anchor_c else f"c{c}" for c in present]
+    labels = []
+    for c in present:
+        if c == anchor_c:
+            labels.append(f"c{c}\n(prev winner)")
+        elif c == champion_c:
+            labels.append(f"c{c}\n(champion)")
+        else:
+            labels.append(f"c{c}")
 
     fig, ax = plt.subplots(figsize=(max(9, len(present) * 1.1), 5.8))
-    edge_widths = [2.0 if c == anchor_c else 0.6 for c in present]
-    for x, v, e, w in zip(xs, vals, errs, edge_widths):
-        ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-               edgecolor="black", linewidth=w)
+    for x, c, v, e in zip(xs, present, vals, errs):
+        if c == anchor_c:  # cascade-rule anchor: previous accumulated winner
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color="#B0B0B0",
+                   hatch="///", edgecolor="black", linewidth=0.8)
+        else:
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
+                   edgecolor="black", linewidth=2.0 if c == champion_c else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
@@ -424,8 +468,9 @@ def main():
     ax.set_ylim(0, 1.0)  # user spec: y-axis starts at 0
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"1-layer CNN channel sweep at k17 on {args.data_label} windows (anchor c{anchor_c})",
-                 fontsize=12)
+    ax.set_title(f"1-layer CNN channel sweep at k{k_fix} on {args.data_label} windows\n"
+                 f"(DeLong anchor: prev winner c{anchor_c}, kernel-curve config; "
+                 f"champion c{champion_c} bold)", fontsize=12)
     fig.tight_layout()
     png = plots_dir / "cnn_channel_auc.png"
     fig.savefig(png, dpi=150, bbox_inches="tight")
@@ -589,7 +634,7 @@ def main():
         ax3.axhline(0.5, color="gray", lw=0.8, ls=":")
         ax3.grid(axis="y", alpha=0.3)
         ax3.legend(fontsize=9, loc="lower right")
-        ax3.set_title(f"Best vs final-epoch val AUC per channel ({args.data_label}, k17)",
+        ax3.set_title(f"Best vs final-epoch val AUC per channel ({args.data_label}, k{k_fix})",
                       fontsize=12)
         fig3.tight_layout()
         vt_png = plots_dir / "cnn_channel_val_vs_test.png"
@@ -614,11 +659,14 @@ def main():
     else:
         print("  SKIP overfit diagnostics: no learning_curves in any JSON")
 
-    cap = (f"1-layer CNN channel sweep at k17 on {args.data_label} windows "
+    cap = (f"1-layer CNN channel sweep at k{k_fix} on {args.data_label} windows "
            "(ESM-C-300M, naive GAP). Bars: pooled out-of-fold AUC over "
            "6 outer buckets (same vector DeLong tests); error bars: std of "
-           "the 6 outer-fold AUCs. Brackets: paired DeLong vs anchor "
-           f"c{anchor_c} (Holm-adjusted, significant pairs only). "
+           "the 6 outer-fold AUCs. Grey hatched bar: previous accumulated "
+           f"winner c{anchor_c} (kernel-curve config) = the DeLong anchor "
+           "(cascade rule). Brackets: paired DeLong vs anchor c"
+           f"{anchor_c} (Holm-adjusted, significant pairs only). In-sweep "
+           f"champion c{champion_c} marked with bold edge + label. "
            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     if of_channels:
         cap += (" Overfit panels: per-channel mean train-loss (left axis) vs val "

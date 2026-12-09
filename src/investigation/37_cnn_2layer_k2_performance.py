@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""37_cnn_2layer_k2_performance.py — 2-layer CNN layer-2 kernel sweep at k1=17, C=32 on flank5-19mer.
+"""37_cnn_2layer_k2_performance.py — 2-layer CNN layer-2 kernel sweep (k1 data-driven).
 
-Bars left to right: k2 = 3, 5, 7, 9, 11, 13, 15, 17, 19 (k1=17 fixed, C=32,
-2 hidden layers), plus ONE leading grey reference bar: 1-layer k17 C32
-(current best, pooled 0.6847).
+Bars left to right: k2 = 3, 5, 7, 9, ..., 19 (k1 and C read from the JSONs,
+2 hidden layers), plus ONE leading grey reference bar: the 1-layer previous
+accumulated winner (--ref-json; e.g. channel-sweep k19 c32).
 Bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
 concatenated outer-fold predictions — the same vector DeLong tests);
 error bars = std of the 6 outer-fold AUCs.
@@ -11,11 +11,13 @@ error bars = std of the 6 outer-fold AUCs.
 Statistical protocol (pooled OOF DeLong, same as 35_cnn_kernel_performance.py
 / 18_encodings_sweep_delong.py / 15_padmode_significance.py):
   * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
-    correction within the vs-anchor family; brackets drawn ONLY for
-    significant pairs.
+    correction within the vs-ref family; brackets drawn ONLY for
+    significant pairs. CASCADE RULE: the anchor is the 1-layer ref bar
+    (previous accumulated winner), NOT the in-sweep best k2; pooled rows
+    are identical, so the paired test is valid.
   * Full all-pairs DeLong table written for later digging (36 pairs over 9 k2 values).
-  * The 1-layer reference bar is BARS ONLY (different depth = unpaired
-    comparison, excluded from both DeLong families).
+  * In-sweep champion k2 (best pooled; pin via --anchor) highlighted with
+    bold edge + champion label — but the DeLong family hangs from the ref.
 
 Inputs: cv_results_*.json files from the k2-sweep run dirs. Group key is
 config.hyperparameters.kernel2 (channels-aware: also records
@@ -210,12 +212,14 @@ def channels_of_record(r):
 
 
 def normalize_anchor(anchor):
-    """Accept '7', 'k7', 'K7', 'k2=7' -> k2 int."""
-    s = str(anchor).strip()
+    """Accept 'auto', '7', 'k7', 'K7', 'k2=7' -> k2 int (auto -> None)."""
+    s = str(anchor).strip().lower()
+    if s == "auto":
+        return None
     m = re.fullmatch(r"(?:[kK](?:2\s*[=_]?)?)?(\d+)", s)
     if m:
         return int(m.group(1))
-    raise ValueError(f"Cannot parse --anchor {anchor!r}: use 7, k7 or k2=7")
+    raise ValueError(f"Cannot parse --anchor {anchor!r}: use auto, 7, k7 or k2=7")
 
 
 def default_run_dirs():
@@ -332,7 +336,7 @@ def load_ref_json(path):
     n_params = cfg.get("n_params", hyp.get("n_params", ""))
     return {
         "k2": "ref",
-        "kernel1": None,
+        "kernel1": kernel1_of_record(r),
         "kernel2": None,
         "channels": channels_of_record(r),
         "model_key": r.get("model_key", ""),
@@ -372,19 +376,22 @@ def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="2-layer CNN k2 sweep at k1=17: pooled-OOF AUC bars + DeLong vs anchor")
-    ap.add_argument("--anchor", required=True,
-                    help="REQUIRED anchor k2, e.g. 7, k7, k2=7. No default — decided per run.")
+    ap = argparse.ArgumentParser(description="2-layer CNN k2 sweep (k1 data-driven): pooled-OOF AUC bars + DeLong vs 1-layer ref (cascade rule)")
+    ap.add_argument("--anchor", default="auto",
+                    help="in-sweep champion k2 to highlight (e.g. k13; default "
+                         "auto = pooled best). DeLong family anchors at the "
+                         "1-layer ref (cascade rule), not at this champion.")
     ap.add_argument("--run-dirs", nargs="*", default=None,
                     help="run dirs holding cv_results JSONs (default: auto-find runs/cnn_2layer_k17_k2_*/models/cnn)")
     ap.add_argument("--runtag", default="cnn_depth_curve")
     ap.add_argument("--k2s", nargs="*", type=int, default=list(DEFAULT_K2S),
                     help="k2 values to plot in order (default: 3 5 7 9 11 13 15 17 19)")
     ap.add_argument("--ref-json", default=None,
-                    help="1-layer k17 C32 reference JSON (default: auto-find channel/kernel runs)")
+                    help="1-layer previous-accumulated-winner reference JSON "
+                         "(the DeLong anchor; default: auto-find channel/kernel runs)")
     ap.add_argument("--alpha", type=float, default=ALPHA)
-    ap.add_argument("--data-label", default="flank5-19mer k17xX",
-                    help="data variant label for title/caption (default: flank5-19mer k17xX)")
+    ap.add_argument("--data-label", default="flank5-19mer",
+                    help="data variant label for title/caption (default: flank5-19mer)")
     args = ap.parse_args()
 
     anchor_k = normalize_anchor(args.anchor)
@@ -420,9 +427,14 @@ def main():
     if not present:
         raise SystemExit(f"None of the requested k2s {want} found. "
                          f"Available: {sorted(by_k2)}")
-    if anchor_k not in by_k2:
+    if anchor_k is not None and anchor_k not in by_k2:
         raise SystemExit(f"--anchor k{anchor_k} not among loaded k2s "
                          f"{sorted(by_k2)} — check anchor spelling / run completeness.")
+    k1_set = {by_k2[k]["kernel1"] for k in present}
+    if None in k1_set or len(k1_set) != 1:
+        raise SystemExit(f"Inconsistent/missing kernel1 across k2 JSONs: "
+                         f"{sorted(k1_set, key=str)} — data-driven title needs one k1.")
+    k1_fix = k1_set.pop()
 
     # row-identity check: all k2s must share the same pooled y_true
     ref_y = by_k2[present[0]]["y"]
@@ -455,11 +467,11 @@ def main():
                 print(f"  WARN: auto-found ref {auto} unreadable ({e}) — plotting k2 bars only")
                 ref = None
         else:
-            print("  WARN: no 1-layer k17 C32 reference JSON auto-found — plotting k2 bars only")
+            print("  WARN: no 1-layer reference JSON auto-found — falling back to vs-champion family")
     if ref is not None:
         if len(ref["y"]) != len(y) or not (ref["y"] == y).all():
             print("  WARN: reference y_true differs from k2 rows "
-                  "(different depth = unpaired — bars only, kept)")
+                  "(paired DeLong vs ref invalid — falling back to vs-champion family)")
 
     # pooled OOF AUC per k2 (+ assert vs DeLong AUC)
     summary = []
@@ -477,23 +489,45 @@ def main():
         ref["pooled_auc"] = pooled
         print(f"  ref     {ref['model_key']:<22} pooled AUC={pooled:.4f} "
               f"fold-std={ref['fold_std']:.4f} n_params={ref['n_params']}  "
-              f"{Path(ref['file']).name} (bars only)")
+              f"{Path(ref['file']).name} (prev winner; DeLong anchor)")
+    champion_k = (anchor_k if anchor_k is not None
+                  else max(present, key=lambda k: by_k2[k]["pooled_auc"]))
+    print(f"  in-sweep champion: k{champion_k} "
+          f"(pooled AUC={by_k2[champion_k]['pooled_auc']:.4f})")
 
-    # ── DeLong family: each k2 vs anchor (delta = k2 − anchor; ref excluded) ──
-    pa = by_k2[anchor_k]["probs"]
-    fam = []
-    for k in present:
-        if k == anchor_k:
-            continue
-        auc_k, auc_a, d, se, z, p = delong_full(y, by_k2[k]["probs"], pa)
-        fam.append(dict(k2=k, anchor=anchor_k, name_a=f"cnn_2layer_k17_k{k}",
-                        name_b=f"cnn_2layer_k17_k{anchor_k}",
-                        auc_a=auc_k, auc_b=auc_a, delta=d, se=se, z=z, p=p))
+    # ── DeLong family (cascade rule): each k2 vs the 1-layer ref (delta =
+    # k2 − ref). Falls back to vs-champion only if no row-matched ref. ──
+    ref_matched = (ref is not None and len(ref["y"]) == len(y)
+                   and (ref["y"] == y).all())
+    if ref_matched:
+        pa = ref["probs"]
+        ref_name = (f"cnn_simple_k{ref['kernel1']}_c{ref['channels']}"
+                    if ref["kernel1"] is not None else ref["model_key"])
+        anchor_desc = f"1-layer ref k{ref['kernel1']} c{ref['channels']} (prev winner)"
+        fam = []
+        for k in present:
+            auc_k, auc_r, d, se, z, p = delong_full(y, by_k2[k]["probs"], pa)
+            fam.append(dict(k2=k, anchor="ref", name_a=f"cnn_2layer_k{k1_fix}_k{k}",
+                            name_b=ref_name,
+                            auc_a=auc_k, auc_b=auc_r, delta=d, se=se, z=z, p=p))
+    else:
+        print("  WARN: no row-matched ref JSON — falling back to vs-champion family")
+        pa = by_k2[champion_k]["probs"]
+        anchor_desc = f"champion k{champion_k}"
+        fam = []
+        for k in present:
+            if k == champion_k:
+                continue
+            auc_k, auc_a, d, se, z, p = delong_full(y, by_k2[k]["probs"], pa)
+            fam.append(dict(k2=k, anchor=champion_k, name_a=f"cnn_2layer_k{k1_fix}_k{k}",
+                            name_b=f"cnn_2layer_k{k1_fix}_k{champion_k}",
+                            auc_a=auc_k, auc_b=auc_a, delta=d, se=se, z=z, p=p))
     holm_family(fam)
     nsig = sum(1 for pr in fam if pr["p_adj"] < args.alpha)
-    print(f"\nvs-anchor family (anchor k{anchor_k}): {len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    print(f"\nDeLong family vs {anchor_desc}: {len(fam)} pairs, "
+          f"{nsig} significant (Holm, alpha={args.alpha})")
     for pr in sorted(fam, key=lambda r: r["k2"]):
-        print(f"  k{pr['k2']:>3} vs k{anchor_k}: delta={pr['delta']:+.4f} "
+        print(f"  k{pr['k2']:>3} vs {anchor_desc}: delta={pr['delta']:+.4f} "
               f"se={pr['se']:.5f} p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
 
     # ── all-pairs DeLong (delta = larger-k2 − smaller-k2; ref excluded) ──
@@ -504,8 +538,8 @@ def main():
             delta = auc_b - auc_a  # reported as larger-k2 minus smaller-k2
             z = float(delta / se) if se > 0 else 0.0
             allpairs.append(dict(k2_a=ka, k2_b=kb,
-                                 name_a=f"cnn_2layer_k17_k{ka}",
-                                 name_b=f"cnn_2layer_k17_k{kb}",
+                                 name_a=f"cnn_2layer_k{k1_fix}_k{ka}",
+                                 name_b=f"cnn_2layer_k{k1_fix}_k{kb}",
                                  auc_a=auc_a, auc_b=auc_b, delta=delta,
                                  se=se, z=z, p=p))
     holm_family(allpairs)
@@ -526,10 +560,10 @@ def main():
     vals = [c["pooled_auc"] for c in cols]
     errs = [c["fold_std"] for c in cols]
     if ref is not None:
-        labels = ["1-layer\nk17 C32\n(ref)"] + [
-            f"k{k}\n(anchor)" if k == anchor_k else f"k{k}" for k in present]
+        labels = [f"1-layer\nk{ref['kernel1']} C{ref['channels']}\n(prev winner)"] + [
+            f"k{k}\n(champion)" if k == champion_k else f"k{k}" for k in present]
     else:
-        labels = [f"k{k}\n(anchor)" if k == anchor_k else f"k{k}" for k in present]
+        labels = [f"k{k}\n(champion)" if k == champion_k else f"k{k}" for k in present]
 
     fig, ax = plt.subplots(figsize=(max(10, len(cols) * 1.1), 5.8))
     for x, c in zip(xs, cols):
@@ -539,15 +573,16 @@ def main():
                    hatch="///", edgecolor="black", linewidth=0.8)
         else:
             ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-                   edgecolor="black", linewidth=2.0 if c["k2"] == anchor_k else 0.6)
+                   edgecolor="black", linewidth=2.0 if c["k2"] == champion_k else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
+    anchor_x = 0 if ref_matched else k_to_x[champion_k]
     pairs = []
     for pr in fam:
         if pr["p_adj"] >= args.alpha:
             continue
-        xa, xb = sorted((k_to_x[pr["k2"]], k_to_x[anchor_k]))
+        xa, xb = sorted((k_to_x[pr["k2"]], anchor_x))
         pairs.append((xa, xb, pr["p"], pr["p_adj"]))
     _padmode_brackets(ax, pairs, vals)
     ax.set_xticks(xs)
@@ -556,8 +591,13 @@ def main():
     ax.set_ylim(0, 1.0)  # user spec: y-axis starts at 0
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"2-layer CNN k2 sweep at k1=17 on {args.data_label} windows (anchor k{anchor_k})",
-                 fontsize=12)
+    if ref is not None:
+        ax.set_title(f"2-layer CNN k2 sweep at k1={k1_fix} on {args.data_label} windows\n"
+                     f"(DeLong anchor: 1-layer k{ref['kernel1']} c{ref['channels']} "
+                     f"prev winner; champion k{champion_k} bold)", fontsize=12)
+    else:
+        ax.set_title(f"2-layer CNN k2 sweep at k1={k1_fix} on {args.data_label} windows "
+                     f"(champion k{champion_k})", fontsize=12)
     fig.tight_layout()
     png = plots_dir / "cnn_2layer_k2_auc.png"
     fig.savefig(png, dpi=150, bbox_inches="tight")
@@ -571,7 +611,8 @@ def main():
                                            "pooled_auc", "fold_std", "n_params", "anchor", "file"])
         w.writeheader()
         if ref is not None:
-            w.writerow({"k2": "ref", "model_key": ref["model_key"], "kernel1": "",
+            w.writerow({"k2": "ref", "model_key": ref["model_key"],
+                        "kernel1": ref["kernel1"] if ref["kernel1"] is not None else "",
                         "kernel2": "", "channels": ref["channels"],
                         "pooled_auc": f"{ref['pooled_auc']:.6f}",
                         "fold_std": f"{ref['fold_std']:.6f}",
@@ -584,7 +625,7 @@ def main():
                         "pooled_auc": f"{rec['pooled_auc']:.6f}",
                         "fold_std": f"{rec['fold_std']:.6f}",
                         "n_params": rec["n_params"],
-                        "anchor": str(k == anchor_k), "file": Path(rec["file"]).name})
+                        "anchor": str(k == champion_k), "file": Path(rec["file"]).name})
     print(f"  wrote {bar_csv}")
 
     summ_csv = results_dir / "cnn_2layer_k2_summary.csv"
@@ -760,13 +801,16 @@ def main():
     else:
         print("  SKIP overfit diagnostics: no learning_curves in any JSON")
 
-    cap = (f"2-layer CNN layer-2 kernel sweep at k1=17, C=32 on {args.data_label} windows "
-           "(ESM-C-300M, naive GAP). k1=17 fixed, C=32. Bars: pooled out-of-fold AUC over "
+    cap = (f"2-layer CNN layer-2 kernel sweep at k1={k1_fix} on {args.data_label} windows "
+           "(ESM-C-300M, naive GAP). Bars: pooled out-of-fold AUC over "
            "6 outer buckets (same vector DeLong tests); error bars: std of "
-           "the 6 outer-fold AUCs. Brackets: paired DeLong vs anchor "
-           f"k{anchor_k} (Holm-adjusted, significant pairs only). "
-           "Grey hatched bar: 1-layer k17 C32 reference (different depth = "
-           "unpaired comparison, bars only, not DeLong-tested). "
+           "the 6 outer-fold AUCs. Grey hatched bar: previous accumulated "
+           "winner (1-layer "
+           + (f"k{ref['kernel1']} c{ref['channels']})" if ref is not None else "ref)")
+           + " — the DeLong anchor (cascade rule; identical pooled rows, so "
+           "the paired test is valid). Brackets: paired DeLong of each k2 "
+           "vs this anchor (Holm-adjusted, significant pairs only). In-sweep "
+           f"champion k{champion_k} marked bold + labelled. "
            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     if of_k2s:
         cap += (" Overfit panels: per-k2 mean train-loss (left axis) vs val "
