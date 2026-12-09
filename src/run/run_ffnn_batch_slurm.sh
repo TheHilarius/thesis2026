@@ -11,10 +11,11 @@
 
 # FFNN batch-size sweep: clone of run_ffnn_dropout_slurm.sh. One batch size
 # per array task, anchored at the accumulated simple-grid winner config:
-# MODEL=ffnn_simple (1-layer, depth verdict), WIDTH=512 (width verdict),
-# lr=1e-3 (06a DEFAULT --lr; lr verdict kept the default), dropout=0.0
-# (REGISTRY default; dropout verdict kept dp0.0) -- so NO --lr and NO
-# --dropout flags are passed; 06a defaults give the anchor.
+# MODEL=ffnn_simple (1-layer, depth verdict) and WIDTH=512 (width verdict).
+# LR/DROPOUT are OPTIONAL pass-throughs: unset/empty (default) -> --lr and
+# --dropout flags are omitted and 06a defaults apply (lr 1e-3, registry
+# dropout 0.0), preserving the original default-anchor behavior exactly;
+# set them to sweep at a carried anchor config (new-anchor example below).
 # Same data/protocol as the width/lr/dropout sweeps: emb_esmc300m_win_padtoken
 # windows, flattened (L,D)->(L*D) per row, 30 epochs / patience 5 /
 # per-fold seeds, VARIANT=flank5_rmdup_updated_h6_pepcut1 (GO-FORWARD h6
@@ -36,6 +37,9 @@
 #   OUT="runs/ffnn_sweep/batch_size"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",EPOCHS=2,CV_MODE=flat,ALL src/run/run_ffnn_batch_slurm.sh
 # Custom bs grid (array size must match count; e.g. 2 values -> --array=0-1):
 #   OUT="runs/ffnn_sweep/batch_size"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-1 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",BATCHES="64 512",CV_MODE=flat,ALL src/run/run_ffnn_batch_slurm.sh
+# New-anchor re-run (carried lr/dropout verdicts; own campaign dir so the
+# old-anchor record runs/ffnn_sweep/batch_size stays untouched):
+#   OUT="runs/ffnn_sweep/batch_size_lr1e-4_dp0.5"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-2 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",LR=1e-4,DROPOUT=0.5,CV_MODE=flat,ALL src/run/run_ffnn_batch_slurm.sh
 
 set -euo pipefail
 
@@ -69,8 +73,16 @@ FEAT="${FEAT:-emb_esmc300m_win_padtoken}"
 OUT="${RUN:-runs/ffnn_sweep/batch_size}"
 MODEL="${MODEL:-ffnn_simple}"
 WIDTH="${WIDTH:-512}"
-# lr and dropout intentionally NOT set: anchor = lr 1e-3 (06a --lr default),
-# dropout 0.0 (registry default; no --dropout flag).
+# Optional LR/DROPOUT pass-throughs: empty (default) -> flags omitted ->
+# 06a defaults apply (lr 1e-3, registry dropout 0.0). MODEL_ARGS is built
+# once here so both branches (local fallback + array) use identical logic;
+# the call sites expand it with the portable set -u safe idiom (no-op when
+# empty on any bash version).
+LR="${LR:-}"
+DROPOUT="${DROPOUT:-}"
+MODEL_ARGS=()
+if [ -n "$LR" ]; then MODEL_ARGS+=(--lr "$LR"); fi
+if [ -n "$DROPOUT" ]; then MODEL_ARGS+=(--dropout "$DROPOUT"); fi
 
 # Slurm task logs land under OUT/logs/slurm (sbatch does not create it);
 # session-D analysis outputs go into OUT/results.
@@ -106,6 +118,7 @@ if [ -z "${SLURM_ARRAY_TASK_ID:-}" ]; then
             --model "$MODEL" \
             --features "$FEAT" \
             --width "$WIDTH" \
+            "${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"}" \
             --batch-size "$BS" \
             --epochs "$EPOCHS" \
             --patience "$PATIENCE" \
@@ -128,6 +141,7 @@ else
         --model "$MODEL" \
         --features "$FEAT" \
         --width "$WIDTH" \
+        "${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"}" \
         --batch-size "$BS" \
         --epochs "$EPOCHS" \
         --patience "$PATIENCE" \
