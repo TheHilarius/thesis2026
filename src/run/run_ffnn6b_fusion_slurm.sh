@@ -49,7 +49,10 @@
 #   squeue -u $USER -h -o '%.10i %.14j %.2t %.10M %R' | grep ffn6
 #SBATCH --job-name=ffn6fuse
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:1
+# shard, not whole GPU: the partition's working currency is gres/shard:2
+# (all running jobs use it; whole-GPU requests strand at priority 1 while
+# our measured peak is 0.62 GB — 20x headroom on a 12-24 GB shard).
+#SBATCH --gres=shard:2
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=36:00:00
