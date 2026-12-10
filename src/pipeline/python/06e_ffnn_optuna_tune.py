@@ -370,6 +370,7 @@ def run_refit(args):
     buckets = list(range(N_CV_FOLDS + 1))
 
     rows, inner_aucs, outer_aucs = [], {}, []
+    pred_by_outer = {}   # refit dump: seed-averaged outer-test predictions
     for outer in buckets:
         study_name = f"{prefix}_outer{outer}"
         try:
@@ -391,6 +392,7 @@ def run_refit(args):
                         batch_size=p["batch_size"])
         y_ou = labels[va_idx].astype(int)
         seed_aucs = []
+        seed_probs = []
         for s in range(args.refit_seeds):
             p_s = {**p, "base_seed": args.seed + s}
             tl = DataLoader(FlatDataset(h5_path, ds_name, tr_idx, labels[tr_idx]),
@@ -401,6 +403,11 @@ def run_refit(args):
             _, probs = predict_probs(net, vl, device)
             del net
             seed_aucs.append(roc_auc_score(y_ou, probs))
+            seed_probs.append(np.asarray(probs, dtype=float))
+        pred_by_outer[str(outer)] = {
+            "y_true": y_ou.tolist(),
+            "y_prob": np.mean(seed_probs, axis=0).tolist(),
+        }
         outer_aucs.append(float(np.mean(seed_aucs)))
         rows.append({"outer": outer, "n_outer_test": len(y_ou),
                      "inner_auc": round(best.value, 4),
@@ -442,6 +449,31 @@ def run_refit(args):
     print(f"  -> {run_dir / 'winner_stability.csv'}")
     print(f"  -> {run_dir / 'nested_summary.json'}")
     print(f"  -> {run_dir / 'best_params.json'} (overall winner, outer {overall})")
+
+    # ── refit prediction dump (added 2026-12-10): the seed-mean AUCs above
+    # are the headline, but paired pooled DeLong needs ONE probability vector
+    # per row. House convention (predict_with_averaging, 04/05a/06a): average
+    # the per-seed predictions per outer bucket, pool the 6 buckets.
+    if pred_by_outer:
+        keys = sorted(pred_by_outer, key=int)
+        pooled_y = np.concatenate(
+            [np.asarray(pred_by_outer[k]["y_true"]) for k in keys])
+        pooled_p = np.concatenate(
+            [np.asarray(pred_by_outer[k]["y_prob"]) for k in keys])
+        fold_auc = {k: float(roc_auc_score(pred_by_outer[k]["y_true"],
+                                           pred_by_outer[k]["y_prob"]))
+                    for k in keys}
+        (run_dir / "refit_predictions.json").write_text(json.dumps({
+            "features": args.features, "refit_seeds": args.refit_seeds,
+            "seed_base": args.seed, "n_outer": len(keys),
+            "fold_auc_ensemble": {k: round(v, 6) for k, v in fold_auc.items()},
+            "pooled_auc_ensemble": round(
+                float(roc_auc_score(pooled_y, pooled_p)), 6),
+            "per_outer": pred_by_outer,
+        }))
+        print(f"  -> {run_dir / 'refit_predictions.json'} "
+              f"(ensemble folds {'/'.join(f'{fold_auc[k]:.4f}' for k in keys)}, "
+              f"pooled {roc_auc_score(pooled_y, pooled_p):.4f})")
 
 
 def parse_args():
