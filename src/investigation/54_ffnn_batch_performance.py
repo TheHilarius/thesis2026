@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
-"""54_ffnn_batch_performance.py — FFNN batch-size sweep (ffnn_simple @ w512, 1 layer, lr 1e-3, dp 0.0).
+"""54_ffnn_batch_performance.py — FFNN batch-size sweep (ffnn_simple @ w512): champion test, two regimes.
 
-House style of 39/50/51/53_ffnn_*_performance.py: bar height = pooled OOF AUC
-over the 6 outer folds (roc_auc_score on concatenated outer-fold predictions
-— the same vector DeLong tests); error bars = std of the 6 outer-fold AUCs.
-Bars left to right: batch size ascending (64, 256, 512); the anchor bar gets
-the thick edge + "(anchor)" label.
+House style of 39/50/51/53_ffnn_*_performance.py with the CHAMPION-TEST
+convention of 37_cnn_2layer_k2_performance.py: the DeLong family anchors at
+the REFERENCE = standing/default selection (bs 256, the 06a default — gray
+hatched bar); a swept batch size is picked ONLY if it significantly beats
+the reference (Holm-adjusted paired DeLong). Two regimes, handled
+data-driven from the loaded JSONs (config.lr / config.dropout):
+  * selection regime (defaults at the reference): the selection rule
+    applies; if nothing beats the reference, bs256 stands.
+  * sensitivity regime (joint carry at the reference, e.g. lr 1e-4 +
+    dp 0.5): the reference label and caption note the carried anchor;
+    a significant beater takes the champion edge off the reference.
+Brackets are ALWAYS drawn: bold black + stars when significant (Holm),
+light gray with the p_adj value printed when non-significant.
 
-Difference vs 53 (dropout): sweeps BATCH SIZE at fixed model (ffnn_simple,
-width 512, 1 layer, lr 1e-3, dropout 0.0 — all 06a defaults per the user's
-keep-default calls on the lr and dropout ties). Batch identity comes from
+Bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
+concatenated outer-fold predictions — the same vector DeLong tests); error
+bars = std of the 6 outer-fold AUCs. Bars left to right: batch size
+ascending (64, 256, 512). Batch identity comes from
 the per-value subdir name runs/ffnn_sweep/batch_size/bs<value>/ and is
 cross-checked against config.batch_size recorded in each JSON; mismatch is
 warned and the subdir stays authoritative (routing), the JSON value is kept
 in the summary CSV for audit.
 
-Statistical protocol (pooled OOF DeLong, same as 39 / 50 / 51 / 53 /
-18_encodings_sweep_delong / 15_padmode_significance):
+Statistical protocol (pooled OOF DeLong, champion-test convention of
+37_cnn_2layer_k2_performance.py):
   * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
-    correction within the vs-anchor family; brackets drawn ONLY for
-    significant pairs.
+    correction within the vs-reference family; brackets ALWAYS drawn
+    (bold black + stars when significant, light gray with p_adj when not).
   * Full all-pairs DeLong table written for later digging (delta =
     larger-batch minus smaller-batch).
 
@@ -64,6 +73,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 ALPHA = 0.05
 C_ESMC = "#EE6677"  # ESM-C padtoken red (thesis convention)
+C_REF = "#B0B0B0"   # gray reference bar (champion-test convention, 37)
 BS_DIR_RE = re.compile(r"^bs(\d+)$")  # per-value subdir tag, e.g. bs256
 DEFAULT_RUN_DIRS = ["runs/ffnn_sweep/batch_size"]
 
@@ -236,6 +246,9 @@ def load_bs_json(path):
         "bs_value": bs_val,
         "bs_value_str": tag[2:],
         "bs_recorded": bs_rec,
+        "lr_cfg": cfg.get("lr"),
+        "dp_cfg": (hyp.get("dropout") if hyp.get("dropout") is not None
+                   else cfg.get("dropout_override")),
         "model_id": model_id,
         "model_key": r.get("model_key", ""),
         "n_params": n_params,
@@ -248,28 +261,37 @@ def load_bs_json(path):
     }
 
 
-# ── plotting helpers (padmode style, from 18_encodings_sweep_delong) ─────
-def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
-    """pairs: [(x_a, x_b, p, p_adj), ...]. Widest span on top; text shows
-    raw p + Holm p_adj, stars from p_adj. Fits under y=0.97 on the 0-1 axis."""
-    if not pairs:
+# ── plotting helper (champion test, mirroring 37_cnn_2layer_k2) ──────────
+def _champion_brackets(ax, fam, tag_key, t_to_x, anchor_x, values, alpha=0.05, fontsize=6.5):
+    """ALWAYS-drawn vs-reference brackets: every pair in the family gets a
+    bracket — bold black + stars when significant (Holm), light gray with
+    the p_adj value printed when non-significant, so an all-ns family is
+    still visible on the plot. Widest span on top; fits under y=0.97."""
+    if not fam:
         return
-    pairs = sorted(pairs, key=lambda t: -abs(t[1] - t[0]))
+    pairs = []
+    for pr in fam:
+        xa, xb = sorted((t_to_x[pr[tag_key]], anchor_x))
+        pairs.append((xa, xb, pr["p"], pr["p_adj"], pr["p_adj"] < alpha))
+    pairs.sort(key=lambda t: -abs(t[1] - t[0]))
     y0 = max(values) * 1.08
     max_lvl = len(pairs)
     headroom = 0.97 - y0 - max(values) * 0.03
     step = (min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
             if max_lvl > 1 else max(values) * 0.085)
     if step < max(values) * 0.05:
-        fontsize = 6.5
-    for lvl, (xa, xb, p, p_adj) in enumerate(pairs):
+        fontsize = 6.0
+    for lvl, (xa, xb, p, p_adj, sig) in enumerate(pairs):
         y_br = y0 + lvl * step
+        col = "black" if sig else "0.55"
+        lw = 1.1 if sig else 0.7
         ax.plot([xa, xa, xb, xb], [y_br * 0.985, y_br, y_br, y_br * 0.985],
-                color="black", lw=0.9)
-        txt = (stars(p_adj) if stars_only
-               else f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})")
+                color=col, lw=lw)
+        txt = (f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})" if sig
+               else f"ns (p_adj={p_adj:.2g})")
         ax.text((xa + xb) / 2, y_br + step * 0.12, txt,
-                ha="center", va="bottom", fontsize=fontsize)
+                ha="center", va="bottom", fontsize=fontsize,
+                color=col, fontweight="bold" if sig else "normal")
 
 
 def main():
@@ -277,7 +299,8 @@ def main():
         description="FFNN batch-size sweep (ffnn_simple @ w512, lr 1e-3, dp 0.0): "
                     "pooled-OOF AUC bars + DeLong vs anchor")
     ap.add_argument("--anchor", required=True,
-                    help="REQUIRED anchor batch tag, e.g. bs256 (bare value '256' also accepted). No default — decided per run.")
+                    help="REQUIRED reference batch tag = standing/default selection, e.g. bs256 "
+                         "(bare value '256' also accepted). No default — decided per run.")
     ap.add_argument("--run-dirs", nargs="*", default=list(DEFAULT_RUN_DIRS),
                     help="batch campaign dir(s) holding bs*/models/ffnn/cv_results JSONs (default: runs/ffnn_sweep/batch_size)")
     ap.add_argument("--runtag", default="ffnn_sweep/batch_size")
@@ -360,8 +383,26 @@ def main():
                         auc_a=auc_t, auc_b=auc_a, delta=d, se=se, z=z, p=p))
     holm_family(fam)
     nsig = sum(1 for pr in fam if pr["p_adj"] < args.alpha)
-    print(f"\nvs-anchor family (anchor {anchor}): {len(fam)} pairs, "
-          f"{nsig} significant (Holm, alpha={args.alpha})")
+    sig_beaters = [pr for pr in fam if pr["delta"] > 0 and pr["p_adj"] < args.alpha]
+    ref_is_champion = not sig_beaters
+    # regime: data-driven from the loaded JSONs (lr/dropout at the reference)
+    ref_rec = by_bs[anchor]
+    ref_lr, ref_dp = ref_rec.get("lr_cfg"), ref_rec.get("dp_cfg")
+    is_sensitivity = ((ref_lr is not None
+                       and not math.isclose(ref_lr, 0.001, rel_tol=0.0, abs_tol=1e-12))
+                      or (ref_dp is not None and ref_dp != 0.0))
+    lr_disp = f"{ref_lr:g}" if ref_lr is not None else "default"
+    dp_disp = f"{ref_dp:g}" if ref_dp is not None else "default"
+    print(f"\nchampion-test family (reference {anchor}, the standing/default selection"
+          + (", at carried anchor)" if is_sensitivity else ")")
+          + f": {len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    print(f"  regime: lr={lr_disp}, dropout={dp_disp}"
+          + (" — sensitivity (joint carry)" if is_sensitivity else " — selection (defaults)"))
+    if sig_beaters:
+        print(f"  NOTE: reference significantly BEATEN by "
+              f"{', '.join(pr['bs_tag'] for pr in sig_beaters)} — champion edge moves there")
+    else:
+        print("  champion: reference keeps the selection (nothing significantly beats it)")
     for pr in sorted(fam, key=lambda r: by_bs[r["bs_tag"]]["bs_value"]):
         print(f"  {pr['bs_tag']:<8} vs {anchor}: delta={pr['delta']:+.4f} "
               f"se={pr['se']:.5f} p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
@@ -393,23 +434,41 @@ def main():
     t_to_x = {t: x for x, t in enumerate(present)}
     vals = [by_bs[t]["pooled_auc"] for t in present]
     errs = [by_bs[t]["fold_std"] for t in present]
-    labels = [f"{t[2:]}\n(anchor)" if t == anchor else t[2:] for t in present]
+    ref_lbl = "reference:\nbs " + anchor[2:] + "\n(default" + \
+              (", at carried anchor)" if is_sensitivity else ")")
+    labels = [ref_lbl if t == anchor else t[2:] for t in present]
 
     fig, ax = plt.subplots(figsize=(max(9, len(present) * 1.1), 5.8))
-    edge_widths = [2.0 if t == anchor else 0.6 for t in present]
-    for x, v, e, ew in zip(xs, vals, errs, edge_widths):
-        ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-               edgecolor="black", linewidth=ew)
+    beater_tags = {pr["bs_tag"] for pr in sig_beaters}
+    for x, t in zip(xs, present):
+        v, e = by_bs[t]["pooled_auc"], by_bs[t]["fold_std"]
+        if t == anchor:  # reference/standing selection: gray hatch + champion edge
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_REF,
+                   hatch="///", edgecolor="black",
+                   linewidth=2.5 if ref_is_champion else 0.6)
+        else:
+            bold = t in beater_tags  # significant beater gets the champion edge
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
+                   edgecolor="black", linewidth=2.5 if bold else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
-    pairs = []
-    for pr in fam:
-        if pr["p_adj"] >= args.alpha:
-            continue
-        xa, xb = sorted((t_to_x[pr["bs_tag"]], t_to_x[anchor]))
-        pairs.append((xa, xb, pr["p"], pr["p_adj"]))
-    _padmode_brackets(ax, pairs, vals)
+    # data-driven note on the best non-reference value
+    non_ref = [t for t in present if t != anchor]
+    best_t = max(non_ref, key=lambda t: by_bs[t]["pooled_auc"])
+    best_pr = next(pr for pr in fam if pr["bs_tag"] == best_t)
+    note_y = by_bs[best_t]["pooled_auc"] + by_bs[best_t]["fold_std"] + 0.028
+    if best_pr["p_adj"] < args.alpha:
+        ax.text(t_to_x[best_t], note_y,
+                f"beats reference (p_adj={best_pr['p_adj']:.2g})",
+                ha="center", va="bottom", fontsize=6.5,
+                color="black", fontweight="bold")
+    else:
+        ax.text(t_to_x[best_t], note_y, "highest swept (ns)",
+                ha="center", va="bottom", fontsize=6.5,
+                color="0.35", style="italic")
+
+    _champion_brackets(ax, fam, "bs_tag", t_to_x, t_to_x[anchor], vals, args.alpha)
     ax.set_xticks(xs)
     ax.set_xticklabels(labels, fontsize=9)
     ax.set_xlabel("batch size (ascending)")
@@ -417,7 +476,9 @@ def main():
     ax.set_ylim(0, 1.0)  # user spec: y-axis starts at 0
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"FFNN batch-size sweep (ffnn_simple @ w512) on {args.data_label} (anchor {anchor})",
+    ax.set_title(f"FFNN batch-size sweep (ffnn_simple @ w512) on {args.data_label}\n"
+                 f"(champion test: each batch size vs reference {anchor}, the default selection"
+                 + (", at carried anchor)" if is_sensitivity else ")"),
                  fontsize=12)
     fig.tight_layout()
     png = plots_dir / "ffnn_batch_auc.png"
@@ -495,13 +556,21 @@ def main():
                         "significant": str(pr["p_adj"] < args.alpha)})
     print(f"  wrote {ap_tsv}")
 
-    cap = (f"FFNN batch-size sweep (ffnn_simple @ w512, 1 hidden layer, lr 1e-3, "
-           f"dropout 0.0) on {args.data_label} (ESM-C-300M, raw flatten, no pooling). "
+    cap = (f"FFNN batch-size sweep (ffnn_simple @ w512, 1 hidden layer, lr {lr_disp}, "
+           f"dropout {dp_disp}) on {args.data_label} (ESM-C-300M, raw flatten, no pooling). "
            "Bars: pooled out-of-fold AUC over 6 outer buckets (same vector DeLong "
            "tests); error bars: std of the 6 outer-fold AUCs. x-axis: batch size "
-           "ascending. Brackets: paired DeLong vs anchor "
-           f"{anchor} (Holm-adjusted, significant pairs only). "
+           "ascending. Selection rule (champion test): a swept batch size replaces "
+           "the reference only if it SIGNIFICANTLY beats it (Holm-adjusted paired "
+           f"DeLong, alpha {args.alpha:g}). The gray hatched bar is the "
+           f"reference/standing selection ({anchor}"
+           + (", at the carried anchor)" if is_sensitivity else ")")
+           + ". Brackets always drawn: bold black + stars for significant pairs, "
+           "light gray with p_adj for non-significant pairs. "
            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
+    if is_sensitivity:
+        cap += (f" Sensitivity regime (joint carry: lr {lr_disp}, dropout {dp_disp}): "
+                "batch separates only at the carried anchor.")
     print("\n" + "=" * 60 + "\n  CAPTION (paste below the figure):\n" + "=" * 60)
     print(cap)
     print("=" * 60)

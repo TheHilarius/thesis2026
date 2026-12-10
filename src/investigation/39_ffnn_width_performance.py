@@ -8,12 +8,14 @@ per-fold seeds). Bar height = pooled OOF AUC over the 6 outer folds
 (roc_auc_score on concatenated outer-fold predictions — the same vector
 DeLong tests); error bars = std of the 6 outer-fold AUCs.
 
-Statistical protocol (pooled OOF DeLong, same as 18_encodings_sweep_delong.py
-/ 15_padmode_significance.py / 35_cnn_kernel_performance.py):
-  * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
-    correction within the vs-anchor family; brackets drawn ONLY for
-    significant pairs.
-  * Full all-pairs DeLong table written for later digging.
+Statistical protocol (pooled OOF DeLong, champion-test convention of
+37_cnn_2layer_k2_performance.py): the DeLong family anchors at the
+REFERENCE = standing/default selection (default w32 — gray hatched bar);
+a swept width is picked only if it beats the field (Holm-significant vs
+other widths) without losing to the reference (DeLong-tied). Brackets are
+ALWAYS drawn: bold black + stars when significant (Holm), light gray with
+p_adj printed when non-significant. Full all-pairs DeLong table written
+for later digging.
 
 Inputs: cv_results_*.json files from the width-sweep run dirs. Each JSON
 carries model_key (ffnn_simple), config.hyperparameters.width (width
@@ -68,6 +70,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 ALPHA = 0.05
 C_ESMC = "#EE6677"  # ESM-C padtoken red (thesis convention)
+C_REF = "#B0B0B0"   # gray reference bar (champion-test convention, 37)
 
 WIDTH_FILE_RE = re.compile(r"_w(\d+)_")
 DEFAULT_WIDTHS = [32, 64, 128, 256, 512]
@@ -287,34 +290,43 @@ def load_width_json(path):
     }
 
 
-# ── plotting helpers (padmode style, from 18_encodings_sweep_delong) ──────
-def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
-    """pairs: [(x_a, x_b, p, p_adj), ...]. Widest span on top; text shows
-    raw p + Holm p_adj, stars from p_adj. Fits under y=0.97 on the 0-1 axis."""
-    if not pairs:
+# ── plotting helper (champion test, mirroring 37_cnn_2layer_k2) ──────────
+def _champion_brackets(ax, fam, tag_key, w_to_x, anchor_x, values, alpha=0.05, fontsize=6.5):
+    """ALWAYS-drawn vs-reference brackets: every pair in the family gets a
+    bracket — bold black + stars when significant (Holm), light gray with
+    the p_adj value printed when non-significant, so an all-ns family is
+    still visible on the plot. Widest span on top; fits under y=0.97."""
+    if not fam:
         return
-    pairs = sorted(pairs, key=lambda t: -abs(t[1] - t[0]))
+    pairs = []
+    for pr in fam:
+        xa, xb = sorted((w_to_x[pr[tag_key]], anchor_x))
+        pairs.append((xa, xb, pr["p"], pr["p_adj"], pr["p_adj"] < alpha))
+    pairs.sort(key=lambda t: -abs(t[1] - t[0]))
     y0 = max(values) * 1.08
     max_lvl = len(pairs)
     headroom = 0.97 - y0 - max(values) * 0.03
     step = (min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
             if max_lvl > 1 else max(values) * 0.085)
     if step < max(values) * 0.05:
-        fontsize = 6.5
-    for lvl, (xa, xb, p, p_adj) in enumerate(pairs):
+        fontsize = 6.0
+    for lvl, (xa, xb, p, p_adj, sig) in enumerate(pairs):
         y_br = y0 + lvl * step
+        col = "black" if sig else "0.55"
+        lw = 1.1 if sig else 0.7
         ax.plot([xa, xa, xb, xb], [y_br * 0.985, y_br, y_br, y_br * 0.985],
-                color="black", lw=0.9)
-        txt = (stars(p_adj) if stars_only
-               else f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})")
+                color=col, lw=lw)
+        txt = (f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})" if sig
+               else f"ns (p_adj={p_adj:.2g})")
         ax.text((xa + xb) / 2, y_br + step * 0.12, txt,
-                ha="center", va="bottom", fontsize=fontsize)
+                ha="center", va="bottom", fontsize=fontsize,
+                color=col, fontweight="bold" if sig else "normal")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="FFNN width sweep: pooled-OOF AUC bars + DeLong vs anchor")
+    ap = argparse.ArgumentParser(description="FFNN width sweep: pooled-OOF AUC bars + champion-test DeLong vs the reference (default selection)")
     ap.add_argument("--anchor", required=True,
-                    help="REQUIRED anchor width, e.g. 32, w32. No default — decided per run.")
+                    help="REQUIRED reference width = standing/default selection, e.g. 32, w32. No default — decided per run.")
     ap.add_argument("--run-dirs", nargs="*", default=None,
                     help="run dirs holding cv_results JSONs (default: auto-find runs/ffnn_width_*/models/ffnn)")
     ap.add_argument("--runtag", default="ffnn_width_curve")
@@ -397,7 +409,15 @@ def main():
                         auc_a=auc_w, auc_b=auc_a, delta=d, se=se, z=z, p=p))
     holm_family(fam)
     nsig = sum(1 for pr in fam if pr["p_adj"] < args.alpha)
-    print(f"\nvs-anchor family (anchor w{anchor_w}): {len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    sig_beaters = [pr for pr in fam if pr["delta"] > 0 and pr["p_adj"] < args.alpha]
+    ref_is_champion = not sig_beaters
+    print(f"\nchampion-test family (reference w{anchor_w}, the standing/default selection): "
+          f"{len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    if sig_beaters:
+        print(f"  NOTE: reference significantly BEATEN by "
+              f"{', '.join('w' + str(pr['width']) for pr in sig_beaters)} — champion edge moves there")
+    else:
+        print("  champion: reference not significantly beaten")
     for pr in sorted(fam, key=lambda r: r["width"]):
         print(f"  w{pr['width']:>4} vs w{anchor_w}: delta={pr['delta']:+.4f} "
               f"se={pr['se']:.5f} p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
@@ -418,6 +438,26 @@ def main():
     print(f"all-pairs family: {len(allpairs)} pairs, "
           f"{sum(1 for pr in allpairs if pr['p_adj'] < args.alpha)} significant (Holm)")
 
+    # champion-test pick logic: with no significant beater of the reference,
+    # a width that DeLong-ties the reference AND significantly beats part of
+    # the field is the user's pick ("beats the field, ties the reference").
+    picked_w = None
+    beats_field = {}
+    if not sig_beaters:
+        for pr in allpairs:
+            if pr["p_adj"] < args.alpha:
+                loser, winner = ((pr["width_a"], pr["width_b"]) if pr["delta"] > 0
+                                 else (pr["width_b"], pr["width_a"]))
+                beats_field.setdefault(winner, set()).add(loser)
+        quals = [w for w in present if w != anchor_w
+                 and next(p for p in fam if p["width"] == w)["p_adj"] >= args.alpha
+                 and beats_field.get(w)]
+        if quals:
+            picked_w = max(quals, key=lambda w: by_width[w]["pooled_auc"])
+            field_txt = ", ".join("w" + str(x) for x in sorted(beats_field[picked_w]))
+            print(f"  pick: w{picked_w} — beats the field ({field_txt}) "
+                  f"while DeLong-tying the reference w{anchor_w}")
+
     # ── figure ──
     run_dir = PROJECT_ROOT / "runs" / args.runtag
     plots_dir = run_dir / "plots"
@@ -429,30 +469,53 @@ def main():
     w_to_x = {w: x for x, w in enumerate(present)}
     vals = [by_width[w]["pooled_auc"] for w in present]
     errs = [by_width[w]["fold_std"] for w in present]
-    labels = [f"w{w}\n(anchor)" if w == anchor_w else f"w{w}" for w in present]
+    labels = [f"reference:\nw{w}\n(default)" if w == anchor_w else f"w{w}" for w in present]
 
     fig, ax = plt.subplots(figsize=(max(9, len(present) * 1.1), 5.8))
-    edge_widths = [2.0 if w == anchor_w else 0.6 for w in present]
-    for x, v, e, ew in zip(xs, vals, errs, edge_widths):
-        ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-               edgecolor="black", linewidth=ew)
+    champion_ws = {pr["width"] for pr in sig_beaters}
+    if picked_w is not None:
+        champion_ws.add(picked_w)
+    for x, w in zip(xs, present):
+        v, e = by_width[w]["pooled_auc"], by_width[w]["fold_std"]
+        if w == anchor_w:  # reference/standing selection: gray hatch
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_REF,
+                   hatch="///", edgecolor="black",
+                   linewidth=2.5 if not champion_ws else 0.6)
+        else:
+            bold = w in champion_ws  # champion edge on beater/pick
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
+                   edgecolor="black", linewidth=2.5 if bold else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
-    pairs = []
-    for pr in fam:
-        if pr["p_adj"] >= args.alpha:
-            continue
-        xa, xb = sorted((w_to_x[pr["width"]], w_to_x[anchor_w]))
-        pairs.append((xa, xb, pr["p"], pr["p_adj"]))
-    _padmode_brackets(ax, pairs, vals)
+    # data-driven note on the best non-reference width
+    non_ref = [w for w in present if w != anchor_w]
+    best_w = max(non_ref, key=lambda w: by_width[w]["pooled_auc"])
+    best_pr = next(p for p in fam if p["width"] == best_w)
+    note_y = by_width[best_w]["pooled_auc"] + by_width[best_w]["fold_std"] + 0.028
+    if best_pr["p_adj"] < args.alpha:
+        ax.text(w_to_x[best_w], note_y,
+                f"beats reference (p_adj={best_pr['p_adj']:.2g})",
+                ha="center", va="bottom", fontsize=6.5,
+                color="black", fontweight="bold")
+    elif best_w == picked_w:
+        ax.text(w_to_x[best_w], note_y, "picked: beats the field,\nties the reference",
+                ha="center", va="bottom", fontsize=6.5,
+                color="black", fontweight="bold")
+    else:
+        ax.text(w_to_x[best_w], note_y, "highest swept (ns)",
+                ha="center", va="bottom", fontsize=6.5,
+                color="0.35", style="italic")
+
+    _champion_brackets(ax, fam, "width", w_to_x, w_to_x[anchor_w], vals, args.alpha)
     ax.set_xticks(xs)
     ax.set_xticklabels(labels, fontsize=9)
     ax.set_ylabel("AUC-ROC (pooled OOF; error bars = outer-fold std)")
     ax.set_ylim(0, 1.0)  # user spec: y-axis starts at 0
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"FFNN hidden-width sweep (ffnn_simple) on {args.data_label} (anchor w{anchor_w})",
+    ax.set_title(f"FFNN hidden-width sweep (ffnn_simple) on {args.data_label}\n"
+                 f"(champion test: each width vs reference w{anchor_w}, the default selection)",
                  fontsize=12)
     fig.tight_layout()
     png = plots_dir / "ffnn_width_auc.png"
@@ -645,9 +708,24 @@ def main():
     cap = (f"FFNN hidden-width sweep (ffnn_simple) on {args.data_label} "
            "(ESM-C-300M, raw flatten, no pooling). Bars: pooled out-of-fold "
            "AUC over 6 outer buckets (same vector DeLong tests); error bars: "
-           "std of the 6 outer-fold AUCs. Brackets: paired DeLong vs anchor "
-           f"w{anchor_w} (Holm-adjusted, significant pairs only). "
-           "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
+           "std of the 6 outer-fold AUCs. Selection rule (champion test): a "
+           "swept width replaces the reference only if it SIGNIFICANTLY beats "
+           f"it (Holm-adjusted paired DeLong, alpha {args.alpha:g}). The gray "
+           f"hatched bar is the reference/standing selection (w{anchor_w}). ")
+    if picked_w is not None:
+        pick_pr = next(p for p in fam if p["width"] == picked_w)
+        field_txt = ", ".join("w" + str(x) for x in sorted(beats_field[picked_w]))
+        cap += (f"Pick: w{picked_w} — significantly beats the field "
+                f"({field_txt}, Holm) while DeLong-tying the reference "
+                f"(p_adj {pick_pr['p_adj']:.2g}). ")
+    elif sig_beaters:
+        cap += ("Pick: reference significantly beaten by "
+                + ", ".join("w" + str(pr["width"]) for pr in sig_beaters) + ". ")
+    else:
+        cap += "Pick: nothing beats the reference or the field — default stands. "
+    cap += ("Brackets always drawn: bold black + stars for significant pairs, "
+            "light gray with p_adj for non-significant pairs. "
+            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     if of_widths:
         cap += (" Overfit panels: per-width mean train-loss (left axis) vs val "
                 "AUC (right axis) per epoch; best vs final-epoch val-AUC bars "
