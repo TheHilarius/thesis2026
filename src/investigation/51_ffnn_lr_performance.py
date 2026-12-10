@@ -1,43 +1,37 @@
 #!/usr/bin/env python3
-"""51_ffnn_lr_performance.py — FFNN lr sweep (ffnn_simple @ w512, 1 hidden layer).
+"""51_ffnn_lr_performance.py — FFNN lr sweep (ffnn_simple @ w512, 1 hidden layer): champion test.
 
-House style of 39_ffnn_width_performance.py / 50_ffnn_depth_performance.py:
-bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
+House style of 39/50 (pooled-OOF AUC bars, fold-std error bars) with the
+CHAMPION-TEST convention of 37_cnn_2layer_k2_performance.py: the DeLong
+family anchors at the REFERENCE = standing/default selection (lr 1e-3,
+the 06a default — gray hatched bar, bold champion edge), and a swept lr is
+picked ONLY if it significantly beats the reference (Holm-adjusted paired
+DeLong). If nothing beats it, the default selection stands.
+
+Brackets are ALWAYS drawn (mirroring 37's _champion_brackets): bold black
++ stars when significant, light gray with the p_adj value printed when
+non-significant, so an all-ns family stays visible on the plot. The best
+non-reference value gets an annotation: "highest swept (ns)" when it does
+not significantly beat the reference.
+
+Bar height = pooled OOF AUC over the 6 outer folds (roc_auc_score on
 concatenated outer-fold predictions — the same vector DeLong tests); error
 bars = std of the 6 outer-fold AUCs. Bars left to right: lr ascending
-(1e-4, 3e-4, 1e-3, 3e-3 — log-spaced values); the anchor bar gets the
-thick edge + "(anchor)" label.
-
-Difference vs 39/50: sweeps LEARNING RATE at fixed model (ffnn_simple, width
-512, 1 layer). lr identity comes from the per-value subdir name
-runs/ffnn_sweep/lr/lr<value>/ (06a's run_tag does NOT embed lr) and is
-cross-checked against config.lr recorded in each JSON; mismatch is warned
-and the subdir stays authoritative (routing), the JSON value is kept in the
-summary CSV for audit.
-
-Statistical protocol (pooled OOF DeLong, same as 39 / 50 /
-18_encodings_sweep_delong / 15_padmode_significance):
-  * DeLong two-sided z-test on the pooled OOF probability vectors; Holm
-    correction within the vs-anchor family; brackets drawn ONLY for
-    significant pairs.
-  * Full all-pairs DeLong table written for later digging (delta =
-    higher-lr minus lower-lr).
-
-Inputs: cv_results_*.json under runs/ffnn_sweep/lr/lr*/models/ffnn/
-(--run-dirs, default runs/ffnn_sweep/lr). Each JSON carries config.lr,
-config.hyperparameters.width, outer_val_predictions {fold: {y_true,
-y_prob}} and outer_val_metrics (per-fold auc_roc). Latest timestamp wins
-per lr tag.
+(1e-4, 3e-4, 1e-3, 3e-3 — log-spaced values). lr identity comes from the
+per-value subdir name runs/ffnn_sweep/lr/lr<value>/ (06a's run_tag does
+NOT embed lr) and is cross-checked against config.lr recorded in each
+JSON; mismatch is warned and the subdir stays authoritative (routing), the
+JSON value is kept in the summary CSV for audit.
 
 Outputs (default --runtag ffnn_sweep/lr):
     runs/ffnn_sweep/lr/plots/ffnn_lr_auc.png (+ .csv bar values)
     runs/ffnn_sweep/lr/results/ffnn_lr_summary.csv
-    runs/ffnn_sweep/lr/results/ffnn_lr_delong_stats.tsv  (vs-anchor, Holm)
+    runs/ffnn_sweep/lr/results/ffnn_lr_delong_stats.tsv  (vs-reference, Holm)
     runs/ffnn_sweep/lr/results/ffnn_lr_delong_allpairs.tsv
 
 Usage:
     python src/investigation/51_ffnn_lr_performance.py \\
-        --anchor lr1e-4 --runtag ffnn_sweep/lr \\
+        --anchor lr1e-3 --runtag ffnn_sweep/lr \\
         --data-label "flank5 rmdup h6_pepcut1, flat 6-fold, 30/5, perfold, w512 1-layer"
 
 Stats code copied verbatim from 39_ffnn_width_performance.py (which itself
@@ -65,6 +59,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 ALPHA = 0.05
 C_ESMC = "#EE6677"  # ESM-C padtoken red (thesis convention)
+C_REF = "#B0B0B0"   # gray reference bar (champion-test convention, 37)
 LR_DIR_RE = re.compile(r"^lr(.+)$")  # per-value subdir tag, e.g. lr1e-4
 DEFAULT_RUN_DIRS = ["runs/ffnn_sweep/lr"]
 
@@ -252,35 +247,46 @@ def load_lr_json(path):
     }
 
 
-# ── plotting helpers (padmode style, from 18_encodings_sweep_delong) ─────
-def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
-    """pairs: [(x_a, x_b, p, p_adj), ...]. Widest span on top; text shows
-    raw p + Holm p_adj, stars from p_adj. Fits under y=0.97 on the 0-1 axis."""
-    if not pairs:
+# ── plotting helper (champion test, mirroring 37_cnn_2layer_k2) ──────────
+def _champion_brackets(ax, fam, tag_key, t_to_x, anchor_x, values, alpha=0.05, fontsize=6.5):
+    """ALWAYS-drawn vs-reference brackets: every pair in the family gets a
+    bracket — bold black + stars when significant (Holm), light gray with
+    the p_adj value printed when non-significant, so an all-ns family is
+    still visible on the plot. Widest span on top; fits under y=0.97."""
+    if not fam:
         return
-    pairs = sorted(pairs, key=lambda t: -abs(t[1] - t[0]))
+    pairs = []
+    for pr in fam:
+        xa, xb = sorted((t_to_x[pr[tag_key]], anchor_x))
+        pairs.append((xa, xb, pr["p"], pr["p_adj"], pr["p_adj"] < alpha))
+    pairs.sort(key=lambda t: -abs(t[1] - t[0]))
     y0 = max(values) * 1.08
     max_lvl = len(pairs)
     headroom = 0.97 - y0 - max(values) * 0.03
     step = (min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
             if max_lvl > 1 else max(values) * 0.085)
     if step < max(values) * 0.05:
-        fontsize = 6.5
-    for lvl, (xa, xb, p, p_adj) in enumerate(pairs):
+        fontsize = 6.0
+    for lvl, (xa, xb, p, p_adj, sig) in enumerate(pairs):
         y_br = y0 + lvl * step
+        col = "black" if sig else "0.55"
+        lw = 1.1 if sig else 0.7
         ax.plot([xa, xa, xb, xb], [y_br * 0.985, y_br, y_br, y_br * 0.985],
-                color="black", lw=0.9)
-        txt = (stars(p_adj) if stars_only
-               else f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})")
+                color=col, lw=lw)
+        txt = (f"{fmt_p_pair(p, p_adj)} ({stars(p_adj)})" if sig
+               else f"ns (p_adj={p_adj:.2g})")
         ax.text((xa + xb) / 2, y_br + step * 0.12, txt,
-                ha="center", va="bottom", fontsize=fontsize)
+                ha="center", va="bottom", fontsize=fontsize,
+                color=col, fontweight="bold" if sig else "normal")
 
 
 def main():
     ap = argparse.ArgumentParser(
-        description="FFNN lr sweep (ffnn_simple @ w512): pooled-OOF AUC bars + DeLong vs anchor")
+        description="FFNN lr sweep (ffnn_simple @ w512): pooled-OOF AUC bars + "
+                    "champion-test DeLong vs the reference (standing/default selection)")
     ap.add_argument("--anchor", required=True,
-                    help="REQUIRED anchor lr tag, e.g. lr1e-4 (bare value '1e-4' also accepted). No default — decided per run.")
+                    help="REQUIRED reference lr tag = standing/default selection, e.g. lr1e-3 "
+                         "(bare value '1e-3' also accepted). No default — decided per run.")
     ap.add_argument("--run-dirs", nargs="*", default=list(DEFAULT_RUN_DIRS),
                     help="lr campaign dir(s) holding lr*/models/ffnn/cv_results JSONs (default: runs/ffnn_sweep/lr)")
     ap.add_argument("--runtag", default="ffnn_sweep/lr")
@@ -313,7 +319,7 @@ def main():
     if not by_lr:
         raise SystemExit("No usable JSONs with lr<value> dir tags found.")
 
-    # anchor: full tag, or bare value ('1e-4' -> 'lr1e-4')
+    # reference: full tag, or bare value ('1e-3' -> 'lr1e-3')
     if anchor not in by_lr and not anchor.startswith("lr") and ("lr" + anchor) in by_lr:
         anchor = "lr" + anchor
     if anchor not in by_lr:
@@ -350,7 +356,7 @@ def main():
               f"fold-std={rec['fold_std']:.4f} n_params={rec['n_params']} "
               f"lr_json={lr_disp}  {Path(rec['file']).name}")
 
-    # ── DeLong family: each lr vs anchor (delta = lr − anchor) ──
+    # ── champion test: each lr vs reference (delta = lr − reference) ──
     pa = by_lr[anchor]["probs"]
     fam = []
     for t in present:
@@ -363,8 +369,15 @@ def main():
                         auc_a=auc_t, auc_b=auc_a, delta=d, se=se, z=z, p=p))
     holm_family(fam)
     nsig = sum(1 for pr in fam if pr["p_adj"] < args.alpha)
-    print(f"\nvs-anchor family (anchor {anchor}): {len(fam)} pairs, "
-          f"{nsig} significant (Holm, alpha={args.alpha})")
+    sig_beaters = [pr for pr in fam if pr["delta"] > 0 and pr["p_adj"] < args.alpha]
+    ref_is_champion = not sig_beaters
+    print(f"\nchampion-test family (reference {anchor}, the standing/default selection): "
+          f"{len(fam)} pairs, {nsig} significant (Holm, alpha={args.alpha})")
+    if sig_beaters:
+        print(f"  NOTE: reference significantly BEATEN by "
+              f"{', '.join(pr['lr_tag'] for pr in sig_beaters)} — champion edge moves there")
+    else:
+        print("  champion: reference keeps the selection (nothing significantly beats it)")
     for pr in sorted(fam, key=lambda r: by_lr[r["lr_tag"]]["lr_value"]):
         print(f"  {pr['lr_tag']:<8} vs {anchor}: delta={pr['delta']:+.4f} "
               f"se={pr['se']:.5f} p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
@@ -385,7 +398,7 @@ def main():
     print(f"all-pairs family: {len(allpairs)} pairs, "
           f"{sum(1 for pr in allpairs if pr['p_adj'] < args.alpha)} significant (Holm)")
 
-    # ── figure ──
+    # ── figure (champion test: gray hatched reference bar + always-draw brackets) ──
     run_dir = PROJECT_ROOT / "runs" / args.runtag
     plots_dir = run_dir / "plots"
     results_dir = run_dir / "results"
@@ -396,23 +409,40 @@ def main():
     t_to_x = {t: x for x, t in enumerate(present)}
     vals = [by_lr[t]["pooled_auc"] for t in present]
     errs = [by_lr[t]["fold_std"] for t in present]
-    labels = [f"{t[2:]}\n(anchor)" if t == anchor else t[2:] for t in present]
+    labels = [f"reference:\nlr {t[2:]}\n(default)" if t == anchor else t[2:]
+              for t in present]
 
     fig, ax = plt.subplots(figsize=(max(9, len(present) * 1.1), 5.8))
-    edge_widths = [2.0 if t == anchor else 0.6 for t in present]
-    for x, v, e, ew in zip(xs, vals, errs, edge_widths):
-        ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
-               edgecolor="black", linewidth=ew)
+    beater_tags = {pr["lr_tag"] for pr in sig_beaters}
+    for x, t in zip(xs, present):
+        v, e = by_lr[t]["pooled_auc"], by_lr[t]["fold_std"]
+        if t == anchor:  # reference/standing selection: gray hatch + champion edge
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_REF,
+                   hatch="///", edgecolor="black",
+                   linewidth=2.5 if ref_is_champion else 0.6)
+        else:
+            bold = t in beater_tags  # significant beater gets the champion edge
+            ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=C_ESMC,
+                   edgecolor="black", linewidth=2.5 if bold else 0.6)
     for x, v, e in zip(xs, vals, errs):
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8, fontweight="bold")
 
-    pairs = []
-    for pr in fam:
-        if pr["p_adj"] >= args.alpha:
-            continue
-        xa, xb = sorted((t_to_x[pr["lr_tag"]], t_to_x[anchor]))
-        pairs.append((xa, xb, pr["p"], pr["p_adj"]))
-    _padmode_brackets(ax, pairs, vals)
+    # data-driven note on the best non-reference value
+    non_ref = [t for t in present if t != anchor]
+    best_t = max(non_ref, key=lambda t: by_lr[t]["pooled_auc"])
+    best_pr = next(pr for pr in fam if pr["lr_tag"] == best_t)
+    note_y = by_lr[best_t]["pooled_auc"] + by_lr[best_t]["fold_std"] + 0.028
+    if best_pr["p_adj"] < args.alpha:
+        ax.text(t_to_x[best_t], note_y,
+                f"beats reference (p_adj={best_pr['p_adj']:.2g})",
+                ha="center", va="bottom", fontsize=6.5,
+                color="black", fontweight="bold")
+    else:
+        ax.text(t_to_x[best_t], note_y, "highest swept (ns)",
+                ha="center", va="bottom", fontsize=6.5,
+                color="0.35", style="italic")
+
+    _champion_brackets(ax, fam, "lr_tag", t_to_x, t_to_x[anchor], vals, args.alpha)
     ax.set_xticks(xs)
     ax.set_xticklabels(labels, fontsize=9)
     ax.set_xlabel("learning rate (log-spaced values, ascending)")
@@ -420,7 +450,8 @@ def main():
     ax.set_ylim(0, 1.0)  # user spec: y-axis starts at 0
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"FFNN lr sweep (ffnn_simple @ w512) on {args.data_label} (anchor {anchor})",
+    ax.set_title(f"FFNN lr sweep (ffnn_simple @ w512) on {args.data_label}\n"
+                 f"(champion test: each lr vs reference {anchor}, the standing/default selection)",
                  fontsize=12)
     fig.tight_layout()
     png = plots_dir / "ffnn_lr_auc.png"
@@ -499,8 +530,13 @@ def main():
            "(ESM-C-300M, raw flatten, no pooling). Bars: pooled out-of-fold "
            "AUC over 6 outer buckets (same vector DeLong tests); error bars: "
            "std of the 6 outer-fold AUCs. x-axis: learning rate ascending "
-           "(log-spaced values). Brackets: paired DeLong vs anchor "
-           f"{anchor} (Holm-adjusted, significant pairs only). "
+           "(log-spaced values). Selection rule (champion test): a swept lr "
+           "replaces the reference only if it SIGNIFICANTLY beats it "
+           f"(Holm-adjusted paired DeLong, alpha {args.alpha:g}). The gray "
+           f"hatched bar is the reference/standing selection ({anchor}); its "
+           "bold edge marks the champion (nothing significant beats it). "
+           "Brackets always drawn: bold black + stars for significant pairs, "
+           "light gray with p_adj for non-significant pairs. "
            "y-axis 0-1; chance = 0.5. Ignores F1/MCC (fixed 0.5 threshold).")
     print("\n" + "=" * 60 + "\n  CAPTION (paste below the figure):\n" + "=" * 60)
     print(cap)
