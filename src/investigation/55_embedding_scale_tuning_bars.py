@@ -232,8 +232,12 @@ def load_refit_json(path, tag):
     return rec
 
 
-def resolve(required):
-    """required: list of (tag, pattern, loader). Fails with the run to do."""
+PENDING = {}   # tag -> glob pattern for bars whose run has not landed yet
+
+
+def resolve(required, allow_missing=False):
+    """required: list of (tag, pattern, loader). Strict mode fails with the
+    run to do; --placeholders records missing bars in PENDING for ghost bars."""
     out, missing = {}, []
     for tag, pattern, loader in required:
         f = latest(pattern)
@@ -243,30 +247,44 @@ def resolve(required):
         out[tag] = loader(PROJECT_ROOT / f if not Path(f).is_absolute() else f, tag)
     if missing:
         for tag, pattern in missing:
-            print(f"  MISSING [{tag}]: {pattern}")
-        raise SystemExit(
-            "\nMissing bars above — run the pending jobs first:\n"
-            "  XGB tuned : bash src/run/run_xgb_6b_tuned_slurm.sh --submit\n"
-            "  refit dump: bash src/run/run_6b_refit_dump_slurm.sh --submit")
+            print(f"  {'PENDING' if allow_missing else 'MISSING'} [{tag}]: {pattern}")
+        if allow_missing:
+            PENDING.update(dict(missing))
+        else:
+            raise SystemExit(
+                "\nMissing bars above — run the pending jobs first:\n"
+                "  XGB tuned : bash src/run/run_xgb_6b_tuned_slurm.sh --submit\n"
+                "  refit dump: bash src/run/run_6b_refit_dump_slurm.sh --submit\n"
+                "or rerun with --placeholders for interim ghost bars.")
     return out
 
 
 # ── figure engine ──────────────────────────────────────────────────────────
 def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, caption):
-    """bars: [(tag, label, color)]; pair_keys: [(a, b), ...] DeLong pairs."""
+    """bars: [(tag, label, color)]; pair_keys: [(a, b), ...] DeLong pairs.
+    Tags recorded in PENDING render as clearly-marked ghost bars (hatched,
+    '?', '(pending)' label, excluded from row-identity/DeLong)."""
+    present = [t for t, _l, _c in bars if BAR.get(t) is not None]
     ref_y = None
-    for tag, _label, _c in bars:
-        rec = BAR[tag]
+    for t, _l, _c in bars:
+        rec = BAR.get(t)
+        if rec is None:
+            continue
         if ref_y is None:
             ref_y = rec["y"]
         if len(rec["y"]) != len(ref_y) or not (rec["y"] == ref_y).all():
-            raise SystemExit(f"Row-identity FAILED at {tag} — DeLong invalid")
+            raise SystemExit(f"Row-identity FAILED at {t} — DeLong invalid")
     y = ref_y
-    print(f"  row-identity OK: {len(y)} pooled rows shared across {len(bars)} bars")
+    print(f"  row-identity OK: {len(y)} pooled rows shared across "
+          f"{len(present)}/{len(bars)} bars")
 
     xs = [i * 1.0 for i in range(len(bars))]
-    vals = [float(roc_auc_score(y, BAR[t]["probs"])) for t, _l, _c in bars]
+    vals = [float(roc_auc_score(y, BAR[t]["probs"])) if BAR.get(t) is not None
+            else np.nan for t, _l, _c in bars]
     for (t, _l, _c), v in zip(bars, vals):
+        if BAR.get(t) is None:
+            print(f"  {t:<14} PENDING (placeholder bar) <- {PENDING.get(t, '?')}")
+            continue
         # DeLong AUC must equal sklearn pooled AUC (proven invariant)
         auc_d = delong_test(y, BAR[t]["probs"], BAR[t]["probs"])[0]
         assert abs(v - auc_d) < 1e-9, f"{t}: sklearn AUC != DeLong AUC"
@@ -277,6 +295,9 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
 
     fam = []
     for a, b in pair_keys:
+        if BAR.get(a) is None or BAR.get(b) is None:
+            print(f"  pair {a} vs {b}: PENDING (skipped from DeLong)")
+            continue
         auc_a, auc_b, d, se, z, p = delong_full(y, BAR[a]["probs"], BAR[b]["probs"])
         fam.append(dict(a=a, b=b, name_a=a, name_b=b, auc_a=auc_a, auc_b=auc_b,
                         delta=d, se=se, z=z, p=p))
@@ -288,9 +309,17 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
               f"p={pr['p']:.3g} p_adj={pr['p_adj']:.3g} ({stars(pr['p_adj'])})")
 
     tag_to_x = {t: x for x, (t, _l, _c) in zip(xs, bars)}
-    errs = [BAR[t]["fold_std"] for t, _l, _c in bars]
+    errs = [BAR[t]["fold_std"] if BAR.get(t) is not None else 0.0
+            for t, _l, _c in bars]
     fig, ax = plt.subplots(figsize=(max(9, len(bars) * 1.35), 5.8))
     for x, (t, _l, c), v, e in zip(xs, bars, vals, errs):
+        if BAR.get(t) is None:
+            # clearly-marked placeholder: hatched ghost at chance level
+            ax.bar(x, 0.5, width=0.62, facecolor="white", edgecolor="gray",
+                   hatch="///", linewidth=0.9, linestyle="dashed")
+            ax.text(x, 0.515, "?", ha="center", va="bottom", fontsize=11,
+                    fontweight="bold", color="gray")
+            continue
         ax.bar(x, v, yerr=e, capsize=3, width=0.62, color=c,
                edgecolor="black", linewidth=0.6)
         ax.text(x, v + e + 0.006, f"{v:.3f}", ha="center", fontsize=8,
@@ -300,14 +329,17 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
         ax.axvline(divider + 0.5, color="lightgray", lw=0.8, ls=":")
     sig = [(tag_to_x[pr["a"]], tag_to_x[pr["b"]], pr["p"], pr["p_adj"])
            for pr in fam if pr["p_adj"] < ALPHA]
-    brackets(ax, sig, vals)
+    pres_vals = [v for v in vals if not np.isnan(v)]
+    brackets(ax, sig, pres_vals)
     ax.set_xticks(xs)
-    ax.set_xticklabels([l for _t, l, _c in bars], fontsize=8)
+    ax.set_xticklabels(
+        [l + ("\n(pending)" if BAR.get(t) is None else "") for t, l, _c in bars],
+        fontsize=8)
     ax.set_ylabel("AUC-ROC (pooled OOF; error bars = outer-fold std)")
     ax.set_ylim(0, 1.0)
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
     ax.grid(axis="y", alpha=0.3)
-    ax.set_title(f"{title}  [{DATA_LABEL}]", fontsize=11)
+    ax.set_title(title, fontsize=12)
     fig.tight_layout()
     fig.savefig(png, dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -318,6 +350,10 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
                                            "fold_std", "file"])
         w.writeheader()
         for t, _l, _c in bars:
+            if BAR.get(t) is None:
+                w.writerow({"tag": t, "pooled_auc": "PENDING", "fold_mean": "",
+                            "fold_std": "", "file": PENDING.get(t, "?")})
+                continue
             w.writerow({"tag": t,
                         "pooled_auc": f"{BAR[t]['pooled_auc']:.6f}",
                         "fold_mean": f"{BAR[t]['fold_mean']:.6f}",
@@ -329,6 +365,11 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
                                            "file"])
         w.writeheader()
         for t, _l, _c in bars:
+            if BAR.get(t) is None:
+                w.writerow({"tag": t, "pooled_auc": "PENDING", "fold_mean": "",
+                            "fold_std": "", "fold_aucs": "", "n_rows": "",
+                            "file": PENDING.get(t, "?")})
+                continue
             w.writerow({"tag": t,
                         "pooled_auc": f"{BAR[t]['pooled_auc']:.6f}",
                         "fold_mean": f"{BAR[t]['fold_mean']:.6f}",
@@ -348,6 +389,10 @@ def figure(bars, pair_keys, png, csv_out, summary_csv, delong_tsv, title, captio
                         "p_adj": f"{pr['p_adj']:.3e}",
                         "significant": str(pr["p_adj"] < ALPHA)})
     print(f"  wrote {csv_out}\n  wrote {summary_csv}\n  wrote {delong_tsv}")
+    if any(BAR.get(t) is None for t, _l, _c in bars):
+        caption += ("\nPLACEHOLDER NOTE: hatched ghost bars marked '?/(pending)' "
+                    "await their runs — rerun WITHOUT --placeholders once the "
+                    "jobs land for the final figure.")
     print("\n" + "=" * 60 + "\n  CAPTION (paste below the figure):\n" + "=" * 60)
     print(caption)
     print("=" * 60)
@@ -359,6 +404,10 @@ MAIN = {}
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="300M-vs-6B scale + tuning figures")
     ap.add_argument("--figure", choices=["both", "scale", "tuning"], default="both")
+    ap.add_argument("--placeholders", action="store_true",
+                    help="draw clearly-marked ghost bars for runs not finished "
+                         "yet (hatched, '?', no DeLong); default: fail "
+                         "listing what is missing")
     args = ap.parse_args()
 
     if args.figure in ("both", "scale"):
@@ -370,7 +419,7 @@ if __name__ == "__main__":
                ("ffnn6b_unt", FFNN6B_GLOB, load_cv_json),
                ("cnn300", CNN300_GLOB, load_cv_json),
                ("cnn6b_unt", CNN6B_GLOB, load_cv_json)]
-        BAR.update(resolve(req))
+        BAR.update(resolve(req, allow_missing=args.placeholders))
         MAIN["scale"] = dict(
             bars=[("blosum", "XGB blosum50\n(baseline)", C_GRAY),
                   ("xgb300", "XGB dimselect\n300M (N=643)", C_300M),
@@ -381,7 +430,7 @@ if __name__ == "__main__":
                   ("cnn6b_unt", "CNN raw\n6B", C_6B)],
             pair_keys=[("xgb300", "xgb6b_unt"), ("ffnn300", "ffnn6b_unt"),
                        ("cnn300", "cnn6b_unt")],
-            png="fig1_scale_bars.png", title="Untuned models: 300M vs 6B embeddings")
+            png="fig1_scale_bars.png", title="Untuned: 300M vs 6B")
 
     if args.figure in ("both", "tuning"):
         print("== loading figure 2 (tuning) bars ==")
@@ -392,7 +441,7 @@ if __name__ == "__main__":
                ("ffnn6b_tun", FFNN6B_TUNED, load_refit_json),
                ("cnn6b_unt", CNN6B_GLOB, load_cv_json),
                ("cnn6b_tun", CNN6B_TUNED, load_refit_json)]
-        BAR.update(resolve(req))
+        BAR.update(resolve(req, allow_missing=args.placeholders))
         MAIN["tuning"] = dict(
             bars=[("blosum", "XGB blosum50\n(baseline)", C_GRAY),
                   ("xgb6b_unt", "XGB dimselect\nuntuned", C_6B),
@@ -403,7 +452,7 @@ if __name__ == "__main__":
                   ("cnn6b_tun", "CNN raw\ntuned", C_TUNED)],
             pair_keys=[("xgb6b_unt", "xgb6b_tun"), ("ffnn6b_unt", "ffnn6b_tun"),
                        ("cnn6b_unt", "cnn6b_tun")],
-            png="fig2_tuning_bars.png", title="6B models: untuned vs tuned")
+            png="fig2_tuning_bars.png", title="6B: untuned vs tuned")
 
     plots_dir = PROJECT_ROOT / "runs" / "embedding_compare_6b" / "plots"
     results_dir = PROJECT_ROOT / "runs" / "embedding_compare_6b" / "results"
