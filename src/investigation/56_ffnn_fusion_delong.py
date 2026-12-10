@@ -68,11 +68,11 @@ ANCHOR_DIR = PROJECT_ROOT / "runs" / "r19_rmdup" / "h6" / "models" / "flat"
 ARM_GLOB = ("{arm}/models/ffnn/"
             "cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_{arm}_ffnn_*.json")
 ARM_ORDER = ["b50", "b62", "b80", "sparse",
-             "kidera", "atchley", "hc", "all"]
+             "kidera", "atchley", "hc"]
 ARM_LABEL = {"b50": "BLOSUM50", "b62": "BLOSUM62",
              "b80": "BLOSUM80", "sparse": "one-hot",
              "kidera": "Kidera", "atchley": "Atchley",
-             "hc": "structural", "all": "all enc\n+ structural"}
+             "hc": "structural"}
 REF_GLOB = "cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_*.json"
 ANCHOR_GLOB = "cv_results_xgb_blosum50_flat_*.json"
 
