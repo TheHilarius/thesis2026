@@ -70,7 +70,10 @@ def _allele(path: Path) -> Path:
         return path
     return path.parent / ALLELE / path.name
 
-_v = os.environ.get("THESIS_VARIANT", "flank5_rmdup")
+# Default variant = the GO-FORWARD h6 homology split (2026-11-26 doctrine,
+# per 05a_cnn/06a_ffnn headers): bare invocations land on h6 folds. The
+# OLD-split era stays reachable explicitly: THESIS_VARIANT=flank5_rmdup.
+_v = os.environ.get("THESIS_VARIANT", "flank5_rmdup_updated_h6_pepcut1")
 VARIANT = None if _v in ("", "none") else _v
 
 
