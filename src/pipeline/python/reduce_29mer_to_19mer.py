@@ -80,8 +80,8 @@ DROP_COL_RE = re.compile(r"^(?:N10|N[6-9]|C10|C[6-9])_")
 
 AA_ORDER = list("ACDEFGHIKLMNPQRSTVWY") + ["X"]   # matches functions.R
 
-ENCODED_SOLO = ["df_sparse", "df_blosum50", "df_blosum62", "df_blosum80",
-                "df_kidera", "df_atchley"]
+ENCODED_SOLO = ["df_sparse", "df_blosum45", "df_blosum50", "df_blosum62",
+                "df_blosum80", "df_blosum90", "df_kidera", "df_atchley"]
 
 DEFAULT_KEYS = ["esmc300m_win_padtoken"]
 

@@ -1198,6 +1198,57 @@ for _e in _AA_ENCODINGS:
             FEATURE_SETS[_k] = {"display_name": _dn, "components": _comps}
 del _e, _ed, _generated, _emb, _elab, _k, _dn, _comps
 
+# ──────────────────────────────────────────────
+# FFNN 6B FUSED ARMS ("training wheels" campaign)
+# ──────────────────────────────────────────────
+# Raw ESM-C-6B window embedding (flat 19x2560 = 48,640) + z-scored explicit
+# feature blocks. H5s are built by 15_build_fused_h5.py (NOT
+# 03_prepare_embeddings — raw_path is None on purpose).
+# H5 layout: windows ds is FLAT (N, 1, in_dim); 06a reads attrs
+# emb_dim/window, so window=1 is load-bearing here AND in the H5 attrs
+# (06a defaults the window attr to 29). FFNN-only: 05a CNN cannot read
+# these (slot reshape).
+_FFNNFUSED = {
+    "b45":     ("ESM-C-6B + BLOSUM45 (fused)",             49039),
+    "b50":     ("ESM-C-6B + BLOSUM50 (fused)",             49039),
+    "b62":     ("ESM-C-6B + BLOSUM62 (fused)",             49039),
+    "b80":     ("ESM-C-6B + BLOSUM80 (fused)",             49039),
+    "b90":     ("ESM-C-6B + BLOSUM90 (fused)",             49039),
+    "sparse":  ("ESM-C-6B + one-hot AA (fused)",           49039),
+    "kidera":  ("ESM-C-6B + Kidera factors (fused)",      48830),
+    "atchley": ("ESM-C-6B + Atchley factors (fused)",     48735),
+    "hc":      ("ESM-C-6B + structural features (fused)", 48694),
+    "all":     ("ESM-C-6B + all enc + structural (fused)", 51373),
+}
+for _arm, (_dn, _ind) in _FFNNFUSED.items():
+    _src_key = f"esmc6b_ffnnfused_{_arm}"
+    EMBEDDING_SOURCES[_src_key] = {
+        "display_name": _dn,
+        "kind": "windows",
+        "raw_path": None,   # built by 15_build_fused_h5.py, never 03_prepare
+        "prepared_path": _variant(
+            PREPARED_EMBEDDING_DIR / f"esmc6b_ffnnfused_{_arm}_prepared.h5"),
+        "window_ds": "windows",
+        "pad_mask_ds": "pad_mask",
+        "n_pad_ds": None, "c_pad_ds": None, "status_ds": None,
+        "emb_dim": _ind, "window": 1,
+        "pad_mode": "pad_token",
+        "peptide_id_col": "peptide", "uniprot_id_col": "uniprot_id",
+        "has_row_indices": True, "has_start_end": False,
+        "built_by": "15_build_fused_h5.py",
+    }
+    FEATURE_COMPONENTS[_src_key] = {
+        "display_name": _dn,
+        "type": "embedding_windows",
+        "embedding_key": _src_key,
+        "pca_components": 64,
+    }
+    FEATURE_SETS[f"emb_{_src_key}"] = {
+        "display_name": _dn,
+        "components": [_src_key],
+    }
+del _arm, _dn, _ind, _src_key
+
 DEFAULT_FEATURE_SET = "handcrafted"
 
 # ──────────────────────────────────────────────
