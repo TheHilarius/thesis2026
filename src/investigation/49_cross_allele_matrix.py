@@ -41,9 +41,15 @@ import json
 import os
 from datetime import datetime
 
+# 19 alleles: original 13 + the six A02-family allomorphs
+# (2026-12-10; A02 block scored by run_cross_allele_grid.sh — cells
+#  outside it stay "" until any future full-19 grid run).
 ALLELES = [
     "hla0201",
-    "hla_a0101", "hla_a0207", "hla_a0301", "hla_a2402", "hla_a2902",
+    "hla_a0101", "hla_a0207",
+    "hla_a0202", "hla_a0203", "hla_a0204",
+    "hla_a0205", "hla_a0206", "hla_a0211",
+    "hla_a0301", "hla_a2402", "hla_a2902",
     "hla_a3001", "hla_b0702", "hla_b0801", "hla_b1501", "hla_b2705",
     "hla_b4402", "hla_b5701",
 ]
