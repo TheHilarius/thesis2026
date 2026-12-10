@@ -65,7 +65,7 @@ _spec.loader.exec_module(d18)
 CAMPAIGN = PROJECT_ROOT / "runs" / "ffnn6b_fusion"
 REF_DIR = PROJECT_ROOT / "runs" / "embedding_compare_6b" / "ffnn_6b" / "models" / "ffnn"
 ANCHOR_DIR = PROJECT_ROOT / "runs" / "r19_rmdup" / "h6" / "models" / "flat"
-ARM_GLOB = ("models/ffnn/"
+ARM_GLOB = ("{arm}/models/ffnn/"
             "cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_{arm}_ffnn_*.json")
 ARM_ORDER = ["b50", "b62", "b80", "sparse",
              "kidera", "atchley", "hc", "all"]
