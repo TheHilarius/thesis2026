@@ -5,7 +5,7 @@ For each arm, writes a prepared-style H5 whose `windows` dataset is a FLAT
 per-row input vector: raw ESM-C-6B window embedding (19x2560 -> 48,640,
 unchanged, raw as canon) + z-scored explicit feature blocks:
 
-    b45/b50/b62/b80/b90/sparse/kidera/atchley : that encoding's 19-slot
+    b50/b62/b80/sparse/kidera/atchley : that encoding's 19-slot
         per-position columns (df_<enc>_flank5_rmdup.csv; 399/190/95 dims)
     hc   : the 54 numeric structural columns of the split CSV (04's
         structural_cols definition: get_feature_cols minus non-numeric;
@@ -62,26 +62,22 @@ FOLD_CSV = DATA_DIR / "df_all_with_folds_flank5_rmdup_updated_h6_pepcut1.csv"
 EMB_KEY = "esmc6b_win_padtoken"
 EMB_FLAT = 48_640          # 19 x 2560
 
-# arm -> ordered block list; ("enc", csv-stem, n_cols) or ("hc", n_cols)
+# arm -> ordered block list; ("enc", csv-stem, n_cols) or ("hc", None, 54)
 _ENC_BLOCKS = [
-    ("enc", "df_blosum45_flank5_rmdup", 399),
     ("enc", "df_blosum50_flank5_rmdup", 399),
     ("enc", "df_blosum62_flank5_rmdup", 399),
     ("enc", "df_blosum80_flank5_rmdup", 399),
-    ("enc", "df_blosum90_flank5_rmdup", 399),
     ("enc", "df_sparse_flank5_rmdup", 399),
     ("enc", "df_kidera_flank5_rmdup", 190),
     ("enc", "df_atchley_flank5_rmdup", 95),
 ]
 ARM_BLOCKS = {
-    "b45":     [_ENC_BLOCKS[0]],
-    "b50":     [_ENC_BLOCKS[1]],
-    "b62":     [_ENC_BLOCKS[2]],
-    "b80":     [_ENC_BLOCKS[3]],
-    "b90":     [_ENC_BLOCKS[4]],
-    "sparse":  [_ENC_BLOCKS[5]],
-    "kidera":  [_ENC_BLOCKS[6]],
-    "atchley": [_ENC_BLOCKS[7]],
+    "b50":     [_ENC_BLOCKS[0]],
+    "b62":     [_ENC_BLOCKS[1]],
+    "b80":     [_ENC_BLOCKS[2]],
+    "sparse":  [_ENC_BLOCKS[3]],
+    "kidera":  [_ENC_BLOCKS[4]],
+    "atchley": [_ENC_BLOCKS[5]],
     "hc":      [("hc", None, 54)],
     "all":     list(_ENC_BLOCKS) + [("hc", None, 54)],
 }

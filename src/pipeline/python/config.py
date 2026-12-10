@@ -1209,16 +1209,14 @@ del _e, _ed, _generated, _emb, _elab, _k, _dn, _comps
 # (06a defaults the window attr to 29). FFNN-only: 05a CNN cannot read
 # these (slot reshape).
 _FFNNFUSED = {
-    "b45":     ("ESM-C-6B + BLOSUM45 (fused)",             49039),
     "b50":     ("ESM-C-6B + BLOSUM50 (fused)",             49039),
     "b62":     ("ESM-C-6B + BLOSUM62 (fused)",             49039),
     "b80":     ("ESM-C-6B + BLOSUM80 (fused)",             49039),
-    "b90":     ("ESM-C-6B + BLOSUM90 (fused)",             49039),
     "sparse":  ("ESM-C-6B + one-hot AA (fused)",           49039),
     "kidera":  ("ESM-C-6B + Kidera factors (fused)",      48830),
     "atchley": ("ESM-C-6B + Atchley factors (fused)",     48735),
     "hc":      ("ESM-C-6B + structural features (fused)", 48694),
-    "all":     ("ESM-C-6B + all enc + structural (fused)", 51373),
+    "all":     ("ESM-C-6B + all enc + structural (fused)", 50575),
 }
 for _arm, (_dn, _ind) in _FFNNFUSED.items():
     _src_key = f"esmc6b_ffnnfused_{_arm}"

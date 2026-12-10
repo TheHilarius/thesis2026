@@ -42,9 +42,8 @@ import pandas as pd
 DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "processed"
 
 ENCODING_CSVS = [
-    "df_sparse.csv", "df_blosum45.csv", "df_blosum50.csv", "df_blosum62.csv",
-    "df_blosum80.csv", "df_blosum90.csv", "df_kidera.csv", "df_atchley.csv",
-    "df_compositional.csv",
+    "df_sparse.csv", "df_blosum50.csv", "df_blosum62.csv", "df_blosum80.csv",
+    "df_kidera.csv", "df_atchley.csv", "df_compositional.csv",
 ]
 
 

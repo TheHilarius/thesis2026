@@ -17,7 +17,7 @@ Statistical protocol (verbatim 18_/48_/50_ family):
     NOTE: no pooled-vs-fold-mean assert here — NN pooled/fold-mean gaps
     reach 0.007 (CNN-6B); fold-mean is printed, pooled is the bar.
   * paired DeLong two-sided z, arm-vs-FFNN-6B-alone, Holm over the
-    10-arm family.
+    8-arm family.
   * the XGB BLOSUM50 canon bar (runs/r19_rmdup/h6) is CONTEXT only —
     plotted as a sand hatched anchor, never part of the family.
   * brackets always drawn (bold = Holm-significant, gray = ns),
@@ -67,10 +67,10 @@ REF_DIR = PROJECT_ROOT / "runs" / "embedding_compare_6b" / "ffnn_6b" / "models" 
 ANCHOR_DIR = PROJECT_ROOT / "runs" / "r19_rmdup" / "h6" / "models" / "flat"
 ARM_GLOB = ("models/ffnn/"
             "cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_{arm}_ffnn_*.json")
-ARM_ORDER = ["b45", "b50", "b62", "b80", "b90", "sparse",
+ARM_ORDER = ["b50", "b62", "b80", "sparse",
              "kidera", "atchley", "hc", "all"]
-ARM_LABEL = {"b45": "BLOSUM45", "b50": "BLOSUM50", "b62": "BLOSUM62",
-             "b80": "BLOSUM80", "b90": "BLOSUM90", "sparse": "one-hot",
+ARM_LABEL = {"b50": "BLOSUM50", "b62": "BLOSUM62",
+             "b80": "BLOSUM80", "sparse": "one-hot",
              "kidera": "Kidera", "atchley": "Atchley",
              "hc": "structural", "all": "all enc\n+ structural"}
 REF_GLOB = "cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_*.json"
@@ -132,7 +132,8 @@ def main():
     anchor = (load_arm(anchor_path, fold_vec, y, "xgb-blosum50")
               if anchor_path else None)
 
-    print("\nPaired DeLong vs FFNN-6B-alone (Holm over the 10 arms):")
+    print("\nPaired DeLong vs FFNN-6B-alone (Holm over the "
+          f"{len(ARM_ORDER)} arms):")
     rows = []
     for arm in ARM_ORDER:
         _, _, delta, se, z, p = d18.delong_full(
@@ -211,7 +212,7 @@ def main():
                 ha="center", va="bottom", fontsize=6.5, color=col)
     n_sig = sum(1 for r in rows if r["p_holm"] < 0.05)
     ax.set_title(f"FFNN 6B + training wheels — fused arms vs FFNN-6B-alone "
-                 f"(paired DeLong, Holm over 10; {n_sig} significant)",
+                 f"(paired DeLong, Holm over {len(rows)}; {n_sig} significant)",
                  fontsize=11)
     fig.tight_layout()
     png = plot_dir / "ffnn6b_fusion_bars.png"
@@ -243,7 +244,8 @@ def main():
         "variance over all rows; constant columns zero; embeddings raw). "
         f"Bars show pooled OOF AUC, error bars the SD of the 6 outer-fold "
         f"AUCs. Brackets: paired DeLong vs the reference, Holm-adjusted "
-        f"over the 10 arms ({n_sig} significant at Holm p<0.05); gray = ns. "
+        f"over the {len(rows)} arms "
+        f"({n_sig} significant at Holm p<0.05); gray = ns. "
         f"Best fused arm: {best_lbl} {best['pooled_auc']:.4f} "
         f"(delta {best['delta_vs_ref']:+.4f}, Holm p={best['p_holm']:.2g}, "
         f"{best['star']}).")

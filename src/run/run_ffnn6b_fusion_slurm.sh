@@ -3,17 +3,17 @@
 #
 # Question: can explicit features (AA encodings, handcrafted structural)
 # boost the best NN arm (FFNN 6B, pooled 0.7354) when fused onto the raw
-# embedding input? Ten arms, each = the SAME standing config as the
+# embedding input? Eight arms, each = the SAME standing config as the
 # embedding_compare ffnn_6b bar (ffnn_simple w512 / lr 1e-4 / dropout 0.5 /
 # bs 512 / 30 ep / patience 5 / per-fold seeds / raw flatten) — ONLY the
 # input vector changes:
 #
-#   b45 b50 b62 b80 b90  : 6B emb + that BLOSUM's 19-slot encoding  (399)
+#   b50 b62 b80          : 6B emb + that BLOSUM's 19-slot encoding  (399)
 #   sparse               : 6B emb + one-hot AA encoding             (399)
 #   kidera               : 6B emb + Kidera factors                  (190)
 #   atchley              : 6B emb + Atchley factors                  (95)
 #   hc                   : 6B emb + 54 numeric structural cols       (54)
-#   all                  : every encoding + hc                     (2,733)
+#   all                  : every encoding + hc                     (1,935)
 #
 # Input H5s: data/processed/embeddings_prepared/
 #   esmc6b_ffnnfused_<arm>_prepared_flank5_rmdup_updated_h6_pepcut1.h5
@@ -23,16 +23,12 @@
 #   models/ffnn/cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_
 #   20261209_151517.json (pooled 0.7354).
 #
-# Prerequisite chain (run once, before --submit):
-#   1. THESIS_VARIANT=flank5_rmdup_updated_h6_pepcut1 \
-#        python src/pipeline/python/reduce_29mer_to_19mer.py --skip-h5
-#      (writes df_blosum45_flank5.csv + df_blosum90_flank5.csv)
-#   2. python src/pipeline/python/make_variant_dataset.py \
-#        --variant flank5_rmdup
-#      (writes their _flank5_rmdup.csv, 45,278 rows)
-#   3. THESIS_VARIANT=flank5_rmdup_updated_h6_pepcut1 \
-#        python src/pipeline/python/15_build_fused_h5.py
-#      (CPU job, ~24G RAM; writes the 10 fused H5s, ~8.4 GB each)
+# Prerequisite (run once, before --submit): the 8 fused H5s must exist —
+#   THESIS_VARIANT=flank5_rmdup_updated_h6_pepcut1 \
+#     python src/pipeline/python/15_build_fused_h5.py
+#   (sbatch it — CPU, ~24G RAM; writes 8 H5s, ~8.4 GB each. All six
+#    required encoding CSVs already exist as *_flank5_rmdup.csv; no CSV
+#    build step is needed.)
 #
 # Verify the first started task's log the usual way: the 'h5   :' line
 # names the FUSED prepared file, the banner reads N=45278 D=49,0xx
@@ -63,7 +59,7 @@ set -euo pipefail
 
 VARIANT="flank5_rmdup_updated_h6_pepcut1"
 BASE_OUT="runs/ffnn6b_fusion"
-ALL_KEYS="b45 b50 b62 b80 b90 sparse kidera atchley hc all"
+ALL_KEYS="b50 b62 b80 sparse kidera atchley hc all"
 
 # ── submitter mode ──
 if [[ "${1:-}" == "--submit" ]]; then
@@ -118,7 +114,7 @@ PATIENCE="${PATIENCE:-5}"
 SEED_MODE="${SEED_MODE:-perfold}"
 
 case "$RUN_KEY" in
-    b45|b50|b62|b80|b90|sparse|kidera|atchley|hc|all)
+    b50|b62|b80|sparse|kidera|atchley|hc|all)
         FEAT="emb_esmc6b_ffnnfused_${RUN_KEY}" ;;
     *) echo "ERROR: unknown RUN_KEY=$RUN_KEY" >&2; exit 1 ;;
 esac
