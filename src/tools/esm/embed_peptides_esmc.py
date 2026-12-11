@@ -18,16 +18,16 @@ Requirements:
   - Target .h5 files must NOT already exist (script errors, no overwrite)
 Usage:
     # dry run (validate only)
-    python src/tools/esm/embed_peptides_w_esm.py --dry-run
+    python src/tools/esm/embed_peptides_esmc.py --dry-run
 
     # small debug run
-    python src/tools/esm/embed_peptides_w_esm.py --n-debug 200
+    python src/tools/esm/embed_peptides_esmc.py --n-debug 200
 
     # full run (all 4 modes)
-    python src/tools/esm/embed_peptides_w_esm.py
+    python src/tools/esm/embed_peptides_esmc.py
 
     # single-mode rerun (e.g. padtoken only)
-    python src/tools/esm/embed_peptides_w_esm.py --modes pad_token
+    python src/tools/esm/embed_peptides_esmc.py --modes pad_token
 """
 
 from __future__ import annotations

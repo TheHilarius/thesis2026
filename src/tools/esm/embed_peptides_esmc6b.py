@@ -2,12 +2,22 @@
 """Embed fixed 29-residue full_context windows with ESM-C **6B only**.
 
 This is a standalone sibling of ``embed_peptides_esmc.py``. The 300m/600m
-script and its environment are frozen and must keep reproducing the finished
-HDF5 files; this script never imports from it and targets only the ESM-C 6B
-checkpoint through the newer ``esm`` package (3.4.1).
+script and its environment (``env_esmc_server``) are frozen and must keep
+reproducing the finished HDF5 files; this script never imports from it and
+targets only the ESM-C 6B checkpoint through a dedicated environment.
 
-Requires the new ``env_esmc6b`` (Python >=3.12, torch >=2.11, esm 3.4.1):
-the old ``env_esmc`` (Python 3.10, esm 3.2.1) cannot even parse these imports.
+Provenance of the raw HDF5s (verified from SLURM accounting and job logs on
+hub1): the 300M/600M files were generated under ``env_esmc_server``
+(Python 3.13.12, torch 2.11.0, esm 3.4.0) — 600M via sbatch jobs 36981
+(2026-09-21, zero/impute_boundary/impute_bos_eos) and 41706 (2026-09-23,
+pad_token rerun), 300M via job 63675 (2026-10-07). The 6B files were
+generated under ``env_esmc6b`` (Python 3.13.12, torch 2.11.0, esm
+3.4.1.post1) via sbatch job 83833 (2026-10-13/14).
+
+Both envs share Python 3.13.12 / torch 2.11.0 and differ only in the
+``esm`` package (3.4.0 vs 3.4.1.post1). The dedicated ``env_esmc6b`` keeps
+``env_esmc_server`` untouched so the 300m/600m environment can keep
+reproducing its finished HDF5 files.
 
 Four pad-handling modes produce four separate HDF5 files:
   zero              - zero-fill pad positions
@@ -23,11 +33,14 @@ Output names: esmc6b_context_embeddings_<mode>.h5 in --out-dir
 (default data/processed/embeddings/). Experiment dirs symlink to that folder.
 
 ────────────────────────────────────────────────────────────────────────────
-esm 3.2.1 (old env, 300m/600m)  vs  esm 3.4.1 (this env, 6B only)
+CLIENT API (embed_peptides_esmc.py; esm 3.4.0, env_esmc_server; 300m/600m)
+  vs  NATIVE API (this script; esm 3.4.1.post1, env_esmc6b; 6B only)
 ────────────────────────────────────────────────────────────────────────────
 1. Loader
-     old: ESMC.from_pretrained("esmc_600m")  (LOCAL_MODEL_REGISTRY has only
-          300m/600m, so "esmc_6b" raises there)
+     old: ESMC.from_pretrained("esmc_600m") — in esm 3.4.0 the
+          LOCAL_MODEL_REGISTRY entries (esmc_300m/600m/6b) are deprecated
+          aliases that forward to EsmcForMaskedLM HF weights; the frozen
+          client script only ever targets esmc_300m/esmc_600m.
      new: EsmcForMaskedLM.from_pretrained("biohub/ESMC-6B", device=, dtype=)
           (local HuggingFace weights, safetensors)
 2. Forward / embeddings
@@ -47,8 +60,10 @@ esm 3.2.1 (old env, 300m/600m)  vs  esm 3.4.1 (this env, 6B only)
      new: EsmcTokenizer() (HF PreTrainedTokenizerFast); same vocab, same
           pad_token_id (=1), always wraps <cls> ... <eos> -> [L+2, D].
 5. Environment
-     old: Python 3.10 / torch 2.10; new package needs Python >=3.12 / torch >=2.11,
-          hence the separate env_esmc6b.
+     old: env_esmc_server — Python 3.13.12, torch 2.11.0, esm 3.4.0.
+     new: env_esmc6b — Python 3.13.12, torch 2.11.0, esm 3.4.1.post1.
+     Same Python/torch; only the esm package differs, hence the separate
+     env_esmc6b so env_esmc_server stays untouched.
 
 Usage:
     # dry run (validate only, no model load)

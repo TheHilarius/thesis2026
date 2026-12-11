@@ -10,7 +10,9 @@
 # Navigate to the project root on the compute node
 cd /home/projects/thesis_s204692_s204581/thesis2026
 
-# Activate ESM-C venv (server uses venvs, not conda)
+# Activate ESM-C venv (server uses venvs, not conda). On hub1 only
+# env_esmc_server exists (it generated the 300m/600m HDF5s, esm 3.4.0);
+# the env_esmc branch below is a legacy local-dev fallback only.
 if [ -f "env_esmc_server/bin/activate" ]; then
     source env_esmc_server/bin/activate
     echo "Activated env_esmc_server"

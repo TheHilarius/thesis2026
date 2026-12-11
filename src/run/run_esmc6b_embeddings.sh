@@ -8,7 +8,9 @@
 #SBATCH --error=logs/esmc6b_embed_%j.err
 
 # ESM-C 6B embeddings (separate from the frozen 300m/600m pipeline).
-# Uses the new esm 3.4.1 env; the old env_esmc (esm 3.2.1) only knows 300m/600m.
+# Uses env_esmc6b (esm 3.4.1.post1) so env_esmc_server (esm 3.4.0), which
+# generated the 300m/600m HDF5s, stays untouched. Ran as sbatch job 83833
+# (2026-10-13/14).
 
 # GPU isolation (SOP: without this PyTorch can span all GPUs and deadlock).
 export CUDA_VISIBLE_DEVICES=0
