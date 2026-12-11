@@ -19,9 +19,13 @@
 # not overridden).
 #
 # Sizing (padded on purpose): the untuned 1000-tree n1437 arm took 29 h at
-# 12 cpus (job 256953); this run is 419/1000 trees at 24 cpus -> est. ~6 h.
-# --time=24:00:00 leaves ~4x margin. Peak RSS of the untuned arm was 18 GB
-# -> --mem=48G keeps the proven headroom.
+# 12 cpus (job 256953); this run is 419/1000 trees -> est. ~12 h at 12
+# cpus. --time=24:00:00 leaves ~2x margin. Peak RSS of the untuned arm was
+# 18 GB -> --mem=48G keeps the proven headroom.
+# CPU NODE TOPOLOGY (learned the hard way, 2026-12-11): cpu nodes are 8-12
+# cores (node07 28, node12 32) and the largest idle capacity seen is 16 --
+# a --cpus-per-task=24 job can NEVER schedule there (job 369497 starved
+# >27 h). Never request more than 12 for this campaign.
 #
 # Results: runs/xgb_6b_dimselect1437_tuned_nested/models/dimselect/
 #   cv_results_xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb_<ts>.json
@@ -34,7 +38,7 @@
 #   tail -n 40 runs/xgb_6b_dimselect1437_tuned_nested/logs/slurm/xgb6b_tuned_<jobid>.out
 #SBATCH --job-name=xgb6b_tuned
 #SBATCH --partition=cpu
-#SBATCH --cpus-per-task=24
+#SBATCH --cpus-per-task=12
 #SBATCH --mem=48G
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/%x_%j.out
@@ -104,7 +108,7 @@ python src/pipeline/python/04_modelling.py \
     --top-n 1437 \
     --screen-model xgb \
     --screen-cache-dir "$SCREEN_CACHE" \
-    --screen-jobs "${SLURM_CPUS_PER_TASK:-24}" \
+    --screen-jobs "${SLURM_CPUS_PER_TASK:-12}" \
     --split "$SPLIT" \
     --xgb-params "$XGB_PARAMS" \
     --out-root "$OUT"
