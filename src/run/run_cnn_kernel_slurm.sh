@@ -37,9 +37,25 @@ CV_MODE="${CV_MODE:-nested}"
 VARIANT="${VARIANT:-flank5_rmdup_updated_h6_pepcut1}"
 FEAT="${FEAT:-emb_esmc300m_win_padtoken}"
 OUT="${RUN:-runs/cnn_kernel}"
+CHANNELS="${CHANNELS:-}"   # optional carried anchor; empty = registry/05a default
+DROPOUT="${DROPOUT:-}"     # optional carried anchor; empty = 05a default 0.0
+POOL="${POOL:-}"           # optional carried anchor; empty = 05a default mean
+LR="${LR:-}"               # optional carried anchor; empty = 05a default 1e-3
+
+# Optional carried-config pass-through (round-2 verdicts; mirrors the
+# lr-sweep ANCHOR_ARGS pattern from 9085fe1 and the FFNN batch
+# conditional-args idiom). Built ONCE here so the local-fallback and
+# array branches share identical logic; empty ANCHOR_ARGS = 05a
+# defaults = original round-1 behavior exactly (bash >= 4.4
+# empty-array expansion under set -u).
+ANCHOR_ARGS=()
+if [ -n "$CHANNELS" ]; then ANCHOR_ARGS+=(--channels "$CHANNELS"); fi
+if [ -n "$DROPOUT" ]; then ANCHOR_ARGS+=(--dropout "$DROPOUT"); fi
+if [ -n "$POOL" ]; then ANCHOR_ARGS+=(--pool "$POOL"); fi
+if [ -n "$LR" ]; then ANCHOR_ARGS+=(--lr "$LR"); fi
 mkdir -p "$OUT/models" "$OUT/logs/slurm" "$OUT/plots" "$OUT/results"
 
-echo "out=${OUT} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}'"
+echo "out=${OUT} channels_anchor=${CHANNELS:-none} dropout_anchor=${DROPOUT:-none} pool_anchor=${POOL:-none} lr_anchor=${LR:-none} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}'"
 if [ -n "$VARIANT" ]; then
     export THESIS_VARIANT="$VARIANT"
 fi
@@ -67,6 +83,7 @@ if [ -z "${SLURM_ARRAY_TASK_ID:-}" ]; then
         python src/pipeline/python/05a_cnn_modelling.py \
             --model "$MODEL" \
             --features "$FEAT" \
+            "${ANCHOR_ARGS[@]}" \
             --epochs "$EPOCHS" \
             --patience "$PATIENCE" \
             --seed-mode "$SEED_MODE" \
@@ -86,6 +103,7 @@ else
     python src/pipeline/python/05a_cnn_modelling.py \
         --model "$MODEL" \
         --features "$FEAT" \
+        "${ANCHOR_ARGS[@]}" \
         --epochs "$EPOCHS" \
         --patience "$PATIENCE" \
         --seed-mode "$SEED_MODE" \
@@ -110,6 +128,13 @@ echo "CNN kernel sweep task completed."
 #   OUT="runs/cnn_kernel_20261106"; sbatch --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",EPOCHS=20,PATIENCE=3,SEED_MODE=fixed,ALL src/run/run_cnn_kernel_slurm.sh
 # Custom subset (array size must match count; e.g. 3 models -> --array=0-2):
 #   OUT="runs/cnn_kernel_20261106"; sbatch --array=0-2 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",MODELS="cnn_simple_k5 cnn_simple_k7 cnn_simple_k9",ALL src/run/run_cnn_kernel_slurm.sh
+# Round-2 carried-config re-check (k3-k19 at c128, dp0.2, meanmax, lr3e-4):
+#   OUT="runs/cnn_sweep/kernel_dp0.2_meanmax_lr3e-4"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-8 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",CHANNELS=128,DROPOUT=0.2,POOL=meanmax,LR=3e-4,CV_MODE=flat,ALL src/run/run_cnn_kernel_slurm.sh
+# (CHANNELS/DROPOUT/POOL/LR all optional; empty = 05a defaults = original
+#  round-1 kernel-curve behavior exactly. NOTE: run_tag embeds model +
+#  channels only -- DROPOUT/POOL/LR are NOT in the tag; each kernel still
+#  gets a unique tag in a shared OUT, but keep one campaign per OUT,
+#  fresh OUT per anchor set, house convention.)
 
 # Submit (make the slurm log dir first -- sbatch will not make it for you):
 #   OUT="runs/cnn_kernel_20261106"; mkdir -p "$OUT/logs/slurm" && sbatch --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",ALL src/run/run_cnn_kernel_slurm.sh
