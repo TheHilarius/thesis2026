@@ -242,6 +242,14 @@ def parse_args():
                    help="Override registry channels: single int (e.g. 64) or a "
                         "per-layer pair C1xC2 for cnn_2layer models (e.g. 8x64); "
                         "recorded in run_tag as _cC / _cC1xC2 and in the results JSON")
+    p.add_argument("--dropout", type=float, default=None,
+                   help="Override registry dropout for dropout sweeps; "
+                        "merged into eff params and recorded in the results JSON")
+    p.add_argument("--pool", choices=["mean", "max", "meanmax", "attention"],
+                   default=None,
+                   help="Override registry pooling for pool sweeps "
+                        "(mean=naive GAP / max / meanmax / attention); "
+                        "merged into eff params and recorded in the results JSON")
     p.add_argument("--out-root", default=None, help="Campaign folder (mirrors 04 --out-root)")
     args = p.parse_args()
     if args.channels is not None:
@@ -269,6 +277,10 @@ if __name__ == "__main__":
         eff_params["channels"], eff_params["channels2"] = args.channels
     elif args.channels is not None:
         eff_params["channels"] = args.channels
+    if args.dropout is not None:
+        eff_params["dropout"] = args.dropout
+    if args.pool is not None:
+        eff_params["pool"] = args.pool
 
     # Emb-only v1: exactly one embedding_windows component
     emb_keys = [c for c in feat_cfg["components"]
@@ -323,7 +335,10 @@ if __name__ == "__main__":
                   else f"per-model seeds (base {args.seed})")
     print(f"  device={device} epochs={args.epochs} bs={args.batch_size} lr={args.lr} "
           f"patience={args.patience} cv_mode={args.cv_mode}")
-    print(f"  params: {eff_params}" + ("  (channels override)" if args.channels is not None else ""))
+    _ov = [k for k, v in (("channels", args.channels), ("dropout", args.dropout),
+                          ("pool", args.pool))
+           if v is not None]
+    print(f"  params: {eff_params}" + (f"  ({' + '.join(_ov)} override)" if _ov else ""))
     if device == "cuda":
         print(f"  gpu_mem_total={torch.cuda.get_device_properties(0).total_memory / 1e9:.1f}GB")
 
@@ -354,7 +369,8 @@ if __name__ == "__main__":
                                 batch_size=args.batch_size, shuffle=True)
                 vl = DataLoader(WindowDataset(h5_path, ds_name, va_idx, labels[va_idx]),
                                 batch_size=args.batch_size)
-                net = build_cnn(args.model, emb_dim, window, channels_override=args.channels)
+                net = build_cnn(args.model, emb_dim, window, channels_override=args.channels,
+                                dropout_override=args.dropout, pool_override=args.pool)
                 if n_params is None:
                     n_params = sum(p.numel() for p in net.parameters())
                 net, hist, bauc = train_one_fold(net, tl, vl, device, args.lr, args.epochs,
@@ -400,7 +416,8 @@ if __name__ == "__main__":
                             batch_size=args.batch_size, shuffle=True)
             vl = DataLoader(WindowDataset(h5_path, ds_name, va_idx, labels[va_idx]),
                             batch_size=args.batch_size)
-            net = build_cnn(args.model, emb_dim, window, channels_override=args.channels)
+            net = build_cnn(args.model, emb_dim, window, channels_override=args.channels,
+                            dropout_override=args.dropout, pool_override=args.pool)
             if n_params is None:
                 n_params = sum(p.numel() for p in net.parameters())
             net, hist, bauc = train_one_fold(net, tl, vl, device, args.lr, args.epochs,
@@ -477,8 +494,10 @@ if __name__ == "__main__":
                       if args.cv_mode == "nested" else N_CV_FOLDS + 1,
                       "mask": "naive GAP (no mask)", "epochs": args.epochs,
                       "batch_size": args.batch_size, "lr": args.lr, "patience": args.patience,
+                      "dropout": args.dropout, "pool": args.pool,
                       "hyperparameters": eff_params, "n_params": n_params,
-                      "channels_override": args.channels,
+                      "channels_override": args.channels, "dropout_override": args.dropout,
+                      "pool_override": args.pool,
                       "emb_dim": emb_dim, "window": window, "device": device,
                       "random_state": args.seed, "seed_mode": args.seed_mode},
            "cv_summary": summary, "outer_val_metrics": outer_val_metrics,

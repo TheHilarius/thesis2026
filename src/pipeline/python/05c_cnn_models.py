@@ -157,6 +157,47 @@ def get_cnn_config(model_key):
     return CNN_REGISTRY[model_key]
 
 
+def _validate_pool(pool):
+    if pool not in ("mean", "max", "meanmax", "attention"):
+        raise ValueError(f"Unknown pool {pool!r} "
+                         "(expected mean/max/meanmax/attention)")
+
+
+def _pooled_dim(pool, channels):
+    """Feature dim after pooling (meanmax concatenates mean and max)."""
+    return 2 * channels if pool == "meanmax" else channels
+
+
+def _make_attn(pool, channels):
+    """Attention score head; zero-init so training starts at uniform
+    slot weighting (softmax of all-zero scores == mean pooling)."""
+    if pool != "attention":
+        return None
+    attn = nn.Linear(channels, 1)
+    nn.init.zeros_(attn.weight)
+    nn.init.zeros_(attn.bias)
+    return attn
+
+
+def _pool_features(h, pool, attn=None):
+    """Pool the post-ReLU map (N, C, L) -> (N, C) or (N, 2C).
+
+    mean: naive GAP over all slots (filler stays in the average); max:
+    per-channel max; meanmax: both concatenated; attention: learned
+    per-slot scores -> softmax over L -> weighted sum.
+    """
+    if pool == "mean":
+        return h.mean(-1)
+    if pool == "max":
+        return h.max(-1).values
+    if pool == "meanmax":
+        return torch.cat([h.mean(-1), h.max(-1).values], dim=-1)
+    if pool == "attention":
+        a = torch.softmax(attn(h.transpose(1, 2)), dim=1)  # (N, L, 1)
+        return (h * a.transpose(1, 2)).sum(-1)             # (N, C)
+    raise ValueError(f"Unknown pool {pool!r}")
+
+
 class SimpleCNN(nn.Module):
     """One Conv1d over L=29 + ReLU + naive mean + linear.
 
@@ -167,26 +208,46 @@ class SimpleCNN(nn.Module):
     (padtoken / BOS-EOS vectors) stays in the average. Justified
     because only ~3.5% rows have any pads, and a masked vs naive
     comparison showed identical performance.
+
+    Optional dropout (default 0.0 = off) on the post-ReLU feature map
+    BEFORE pooling, mirroring TwoLayerCNN's placement:
+    relu(conv) -> dropout -> pool -> fc.
+
+    Pooling variants over the post-ReLU map (N, C, L) via the `pool`
+    ctor param (default "mean" = naive GAP, exact old behavior):
+      mean      -> h.mean(-1)          (fc input C)
+      max       -> h.max(-1).values    (fc input C)
+      meanmax   -> cat[mean, max]      (fc input 2C)
+      attention -> learned nn.Linear(C, 1) slot scores, softmax over L,
+                   weighted sum (fc input C; scores zero-init so the
+                   first step is exactly uniform weighting == mean)
     """
 
-    def __init__(self, in_channels, channels=32, kernel=3):
+    def __init__(self, in_channels, channels=32, kernel=3, dropout=0.0,
+                 pool="mean"):
         super().__init__()
+        _validate_pool(pool)
+        self.pool = pool
         self.conv = nn.Conv1d(in_channels, channels, kernel,
                               padding=kernel // 2)
         self.relu = nn.ReLU()
-        self.fc = nn.Linear(channels, 1)
+        self.dropout = nn.Dropout(dropout)
+        self.attn = _make_attn(pool, channels)
+        self.fc = nn.Linear(_pooled_dim(pool, channels), 1)
 
     def forward(self, x):
         # x: (N, D, L)
         h = self.relu(self.conv(x))  # (N, C, L)
-        h = h.mean(-1)  # naive mean over all slots
+        h = self.dropout(h)  # identity when p=0 (default)
+        h = _pool_features(h, self.pool, self.attn)  # (N, C) / (N, 2C)
         return self.fc(h).squeeze(-1)
 
 
 class TwoLayerCNN(nn.Module):
-    """2x Conv1d (k1 then k2) + ReLU, then naive mean + linear.
+    """2x Conv1d (k1 then k2) + ReLU, then pooled head + linear.
 
-    Same naive GAP as SimpleCNN. Layer 2 can compare a
+    Same pooling machinery as SimpleCNN (pool="mean" = naive GAP,
+    the unchanged default). Layer 2 can compare a
     peptide trigram against flanking trigrams; still translation
     equivariant, so no explicit peptide-vs-context position signal.
 
@@ -196,32 +257,45 @@ class TwoLayerCNN(nn.Module):
     existing registry entries are unchanged.
     """
 
-    def __init__(self, in_channels, channels=32, channels2=None, kernel1=17, kernel2=17, dropout=0.0):
+    def __init__(self, in_channels, channels=32, channels2=None, kernel1=17,
+                 kernel2=17, dropout=0.0, pool="mean"):
         super().__init__()
         if channels2 is None:
             channels2 = channels  # backward compat: one width for both convs
+        _validate_pool(pool)
+        self.pool = pool
         pad1, pad2 = kernel1 // 2, kernel2 // 2
         self.conv1 = nn.Conv1d(in_channels, channels, kernel1, padding=pad1)
         self.conv2 = nn.Conv1d(channels, channels2, kernel2, padding=pad2)
         self.relu = nn.ReLU()
         self.dropout = nn.Dropout(dropout)
-        self.fc = nn.Linear(channels2, 1)
+        self.attn = _make_attn(pool, channels2)
+        self.fc = nn.Linear(_pooled_dim(pool, channels2), 1)
 
     def forward(self, x):
         h = self.relu(self.conv1(x))
         h = self.dropout(h)
         h = self.relu(self.conv2(h))
-        h = h.mean(-1)
+        h = _pool_features(h, self.pool, self.attn)
         return self.fc(h).squeeze(-1)
 
 
-def build_cnn(model_key, in_channels, window=29, channels_override=None):
+def build_cnn(model_key, in_channels, window=29, channels_override=None,
+              dropout_override=None, pool_override=None):
     """Build by registry key; channels_override beats registry C.
 
     channels_override: single int (both convs same width, legacy channel
     sweep) or a (C1, C2) pair for per-layer 2-layer sweeps; the pair also
     beats any registry channels2. An optional registry "channels2" param
     key is honored when no override is given (absent -> legacy shared width).
+
+    dropout_override beats the registry "dropout" param in BOTH branches
+    (absent/None -> registry value or default 0.0). It must flow through
+    here explicitly: a params-only merge silently trains the default.
+
+    pool_override beats the registry "pool" param in BOTH branches
+    (absent/None -> registry value or default "mean"). Same rule: the
+    override must flow through here explicitly, not just the params dict.
     """
     cfg = get_cnn_config(model_key)["params"]
     pair = isinstance(channels_override, (tuple, list)) and len(channels_override) == 2
@@ -232,12 +306,21 @@ def build_cnn(model_key, in_channels, window=29, channels_override=None):
     else:
         c1 = cfg["channels"]
         c2 = cfg.get("channels2")  # absent -> None -> conv2 falls back to c1
+    pool = cfg.get("pool", "mean")
+    if pool_override is not None:
+        pool = pool_override
     if model_key.startswith("cnn_2layer"):
         kernel1 = cfg.get("kernel1", cfg.get("kernel", 17))
         kernel2 = cfg.get("kernel2", cfg.get("kernel", 17))
         dropout = cfg.get("dropout", 0.0)
+        if dropout_override is not None:
+            dropout = float(dropout_override)
         return TwoLayerCNN(in_channels, channels=c1, channels2=c2,
-                           kernel1=kernel1, kernel2=kernel2, dropout=dropout)
+                           kernel1=kernel1, kernel2=kernel2, dropout=dropout,
+                           pool=pool)
     if pair:
         raise ValueError(f"--channels pair requires a cnn_2layer model, got {model_key!r}")
-    return SimpleCNN(in_channels, c1, cfg["kernel"])
+    return SimpleCNN(in_channels, c1, cfg["kernel"],
+                     dropout=(cfg.get("dropout", 0.0) if dropout_override is None
+                              else float(dropout_override)),
+                     pool=pool)
