@@ -26,8 +26,10 @@
 # in the SUBDIR name. Read results as:
 #   $OUT/lr*/models/cnn/cv_results_*.json
 # (exactly one results JSON per lr; lr also recorded in its config).
-# lr=1e-3 duplicates the champion config (flat reference nominal
-# ~0.6828 / pooled 0.6802) -- intended reproduction/sanity point.
+# lr=1e-3 duplicates the anchor config: bare submit (no DROPOUT/POOL)
+# = original champion (nominal ~0.6828 / pooled 0.6802); anchored submit
+# (DROPOUT=0.2 POOL=meanmax) = pool-campaign meanmax arm (nominal
+# ~0.7210 / pooled ~0.7161) -- reproduction/sanity point either way.
 #
 # Submit (make the slurm log dir first -- sbatch will not make it for you):
 #   OUT="runs/cnn_sweep/lr"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-3 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",MODEL=cnn_simple_k19,CHANNELS=128,CV_MODE=flat,ALL src/run/run_cnn_lr_slurm.sh
@@ -35,9 +37,13 @@
 #   OUT="runs/cnn_sweep/lr"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",EPOCHS=2,CV_MODE=flat,ALL src/run/run_cnn_lr_slurm.sh
 # Custom lr grid (array size must match count; e.g. 3 lrs -> --array=0-2):
 #   OUT="runs/cnn_sweep/lr"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-2 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",LRS="1e-4 1e-3 3e-3",CV_MODE=flat,ALL src/run/run_cnn_lr_slurm.sh
+# Anchored submit (carried config -- round-2 final sweep at dp0.2 + meanmax):
+#   OUT="runs/cnn_sweep/lr_dp0.2_poolmeanmax"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-3 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",MODEL=cnn_simple_k19,CHANNELS=128,DROPOUT=0.2,POOL=meanmax,CV_MODE=flat,ALL src/run/run_cnn_lr_slurm.sh
 #
 # Anchors (cascade): winner kernel+channel via MODEL/CHANNELS envs
-# (defaults cnn_simple_k19 / 128). Override at submit.
+# (defaults cnn_simple_k19 / 128). Optional DROPOUT/POOL envs carry the
+# round-2 verdicts (dropout winner, pool winner); empty = 05a defaults
+# (old behavior exactly). Override at submit.
 
 set -euo pipefail
 
@@ -69,12 +75,23 @@ FEAT="${FEAT:-emb_esmc300m_win_padtoken}"
 OUT="${RUN:-runs/cnn_sweep/lr}"
 MODEL="${MODEL:-cnn_simple_k19}"
 CHANNELS="${CHANNELS:-128}"
+DROPOUT="${DROPOUT:-}"   # optional carried anchor; empty = 05a default 0.0
+POOL="${POOL:-}"         # optional carried anchor; empty = 05a default mean
+
+# Optional --dropout/--pool pass-through (carried anchor; mirrors the pool
+# sweep's DROPOUT convention and the FFNN batch conditional-args pattern).
+# Built ONCE here so the local-fallback and array branches share identical
+# logic; empty ANCHOR_ARGS = 05a defaults = old behavior exactly
+# (bash >= 4.4 empty-array expansion under set -u, as in the pool sweep).
+ANCHOR_ARGS=()
+if [ -n "$DROPOUT" ]; then ANCHOR_ARGS+=(--dropout "$DROPOUT"); fi
+if [ -n "$POOL" ]; then ANCHOR_ARGS+=(--pool "$POOL"); fi
 
 # Slurm task logs land under OUT/logs/slurm (sbatch does not create it);
 # session-C analysis outputs go into OUT/results.
 mkdir -p "$OUT/logs/slurm" "$OUT/results"
 
-echo "out=${OUT} model=${MODEL} channels=${CHANNELS} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}'"
+echo "out=${OUT} model=${MODEL} channels=${CHANNELS} dropout_anchor=${DROPOUT:-none} pool_anchor=${POOL:-none} features=${FEAT} epochs=${EPOCHS} patience=${PATIENCE} seed_mode=${SEED_MODE} variant='${VARIANT}'"
 if [ -n "$VARIANT" ]; then
     export THESIS_VARIANT="$VARIANT"
 fi
@@ -105,6 +122,7 @@ if [ -z "${SLURM_ARRAY_TASK_ID:-}" ]; then
             --features "$FEAT" \
             --channels "$CHANNELS" \
             --lr "$LR" \
+            "${ANCHOR_ARGS[@]}" \
             --epochs "$EPOCHS" \
             --patience "$PATIENCE" \
             --seed-mode "$SEED_MODE" \
@@ -127,6 +145,7 @@ else
         --features "$FEAT" \
         --channels "$CHANNELS" \
         --lr "$LR" \
+        "${ANCHOR_ARGS[@]}" \
         --epochs "$EPOCHS" \
         --patience "$PATIENCE" \
         --seed-mode "$SEED_MODE" \
