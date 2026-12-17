@@ -1,0 +1,29 @@
+{
+  "title": "Simple CNN (1x Conv k=19 + GAP) + ESM-C-300M windows only (pad-token) (cnn_simple_k19 C=128, emb_esmc300m_win_padtoken)",
+  "buckets": {
+    "0": {
+      "n": 7547,
+      "pos_pct": 46.4
+    },
+    "1": {
+      "n": 7547,
+      "pos_pct": 47.4
+    },
+    "2": {
+      "n": 7546,
+      "pos_pct": 46.7
+    },
+    "3": {
+      "n": 7546,
+      "pos_pct": 46.6
+    },
+    "4": {
+      "n": 7546,
+      "pos_pct": 46.4
+    },
+    "5": {
+      "n": 7546,
+      "pos_pct": 46.4
+    }
+  }
+}

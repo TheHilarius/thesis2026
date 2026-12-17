@@ -1,0 +1,7 @@
+family	lr_a	lr_b	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+allpairs	lr1e-4	lr3e-4	ffnn_simple_w512_lr1e-4	ffnn_simple_w512_lr3e-4	0.713234	0.708688	-0.004546	0.001015	-4.4783	7.525e-06	4.515e-05	True
+allpairs	lr1e-4	lr1e-3	ffnn_simple_w512_lr1e-4	ffnn_simple_w512_lr1e-3	0.713234	0.711687	-0.001547	0.001075	-1.4399	1.499e-01	2.998e-01	False
+allpairs	lr1e-4	lr3e-3	ffnn_simple_w512_lr1e-4	ffnn_simple_w512_lr3e-3	0.713234	0.708896	-0.004338	0.001162	-3.7321	1.899e-04	7.657e-04	True
+allpairs	lr3e-4	lr1e-3	ffnn_simple_w512_lr3e-4	ffnn_simple_w512_lr1e-3	0.708688	0.711687	+0.002999	0.001075	2.7911	5.253e-03	1.576e-02	True
+allpairs	lr3e-4	lr3e-3	ffnn_simple_w512_lr3e-4	ffnn_simple_w512_lr3e-3	0.708688	0.708896	+0.000208	0.001272	0.1635	8.701e-01	8.701e-01	False
+allpairs	lr1e-3	lr3e-3	ffnn_simple_w512_lr1e-3	ffnn_simple_w512_lr3e-3	0.711687	0.708896	-0.002791	0.000737	-3.7859	1.531e-04	7.657e-04	True

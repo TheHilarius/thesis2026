@@ -1,0 +1,5 @@
+lr_tag,lr_value,model_id,model_key,pooled_auc,fold_std,fold_aucs,n_rows,n_params,lr_recorded_json,file
+lr1e-4,0.0001,ffnn_simple_w512,ffnn_simple,0.713234,0.005691,0.707495;0.712562;0.715323;0.719277;0.717050;0.724094,45278,9339905,0.0001,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_135238.json
+lr3e-4,0.0003,ffnn_simple_w512,ffnn_simple,0.708688,0.005826,0.706366;0.709988;0.712637;0.716200;0.715109;0.723350,45278,9339905,0.0003,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_135232.json
+lr1e-3,0.001,ffnn_simple_w512,ffnn_simple,0.711687,0.005364,0.709281;0.709318;0.708838;0.719846;0.715232;0.720134,45278,9339905,0.001,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_135241.json
+lr3e-3,0.003,ffnn_simple_w512,ffnn_simple,0.708896,0.004613,0.707613;0.706539;0.710111;0.717563;0.712499;0.716766,45278,9339905,0.003,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_135309.json

@@ -1,0 +1,4 @@
+family	batch_a	batch_b	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+allpairs	bs64	bs256	ffnn_simple_w512_bs64	ffnn_simple_w512_bs256	0.709188	0.711649	+0.002461	0.001141	2.1559	3.109e-02	9.327e-02	False
+allpairs	bs64	bs512	ffnn_simple_w512_bs64	ffnn_simple_w512_bs512	0.709188	0.710673	+0.001484	0.001164	1.2754	2.022e-01	4.043e-01	False
+allpairs	bs256	bs512	ffnn_simple_w512_bs256	ffnn_simple_w512_bs512	0.711649	0.710673	-0.000977	0.000827	-1.1809	2.376e-01	4.043e-01	False

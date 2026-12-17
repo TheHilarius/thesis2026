@@ -1,0 +1,5 @@
+family	width	anchor	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+vs_anchor	64	32	ffnn_simple_w64	ffnn_simple_w32	0.708193	0.710261	-0.002068	0.000750	-2.7560	5.851e-03	1.755e-02	True
+vs_anchor	128	32	ffnn_simple_w128	ffnn_simple_w32	0.706856	0.710261	-0.003404	0.000988	-3.4457	5.696e-04	2.278e-03	True
+vs_anchor	256	32	ffnn_simple_w256	ffnn_simple_w32	0.709767	0.710261	-0.000493	0.001011	-0.4880	6.255e-01	6.255e-01	False
+vs_anchor	512	32	ffnn_simple_w512	ffnn_simple_w32	0.711689	0.710261	+0.001429	0.001045	1.3675	1.715e-01	3.429e-01	False

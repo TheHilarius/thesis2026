@@ -1,0 +1,4 @@
+family	lr_tag	anchor	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+vs_anchor	lr1e-4	lr1e-3	ffnn_simple_w512_lr1e-4	ffnn_simple_w512_lr1e-3	0.713234	0.711687	+0.001547	0.001075	1.4399	1.499e-01	1.499e-01	False
+vs_anchor	lr3e-4	lr1e-3	ffnn_simple_w512_lr3e-4	ffnn_simple_w512_lr1e-3	0.708688	0.711687	-0.002999	0.001075	-2.7911	5.253e-03	1.051e-02	True
+vs_anchor	lr3e-3	lr1e-3	ffnn_simple_w512_lr3e-3	ffnn_simple_w512_lr1e-3	0.708896	0.711687	-0.002791	0.000737	-3.7859	1.531e-04	4.594e-04	True

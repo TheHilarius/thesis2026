@@ -1,0 +1,8 @@
+tag,pooled_auc,fold_mean,fold_std,file
+blosum,0.768792,0.768816,0.007139,cv_results_xgb_blosum50_flat_20261114_004521.json
+xgb6b_unt,0.718866,0.718849,0.004615,cv_results_xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb_20261118_212628.json
+xgb6b_tun,PENDING,,,runs/xgb_6b_dimselect1437_tuned_nested/models/dimselect/cv_results_*.json
+ffnn6b_unt,0.735431,0.735537,0.004813,cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_20261209_151517.json
+ffnn6b_tun,0.730193,0.732911,0.004711,refit_predictions.json
+cnn6b_unt,0.695458,0.702499,0.006327,cv_results_cnn_simple_k19_c128_emb_esmc6b_win_padtoken_cnn_20261209_151521.json
+cnn6b_tun,0.714207,0.716507,0.005590,refit_predictions.json

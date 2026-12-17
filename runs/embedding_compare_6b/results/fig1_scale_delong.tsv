@@ -1,0 +1,4 @@
+family	bar_a	bar_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+pairwise_holm	xgb300	xgb6b_unt	0.706500	0.718866	-0.012365	0.001885	-6.5588	5.423e-11	1.085e-10	True
+pairwise_holm	ffnn300	ffnn6b_unt	0.717018	0.735431	-0.018412	0.001802	-10.2205	1.605e-24	4.816e-24	True
+pairwise_holm	cnn300	cnn6b_unt	0.684826	0.695458	-0.010632	0.002094	-5.0783	3.808e-07	3.808e-07	True

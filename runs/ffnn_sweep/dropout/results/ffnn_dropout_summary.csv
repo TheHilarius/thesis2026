@@ -1,0 +1,4 @@
+dropout_tag,dropout_value,model_id,model_key,pooled_auc,fold_std,fold_aucs,n_rows,n_params,dropout_recorded_json,file
+dp0.0,0.0,ffnn_simple_w512,ffnn_simple,0.711730,0.005355,0.709335;0.709318;0.708838;0.719846;0.715232;0.720134,45278,9339905,0.0,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_181358.json
+dp0.2,0.2,ffnn_simple_w512,ffnn_simple,0.712098,0.005098,0.710396;0.711658;0.711052;0.720454;0.716058;0.722188,45278,9339905,0.2,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_181513.json
+dp0.5,0.5,ffnn_simple_w512,ffnn_simple,0.712789,0.005861,0.710885;0.711544;0.712820;0.719437;0.721096;0.725041,45278,9339905,0.5,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_181936.json

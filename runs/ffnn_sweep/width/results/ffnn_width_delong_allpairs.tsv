@@ -1,0 +1,11 @@
+family	width_a	width_b	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+allpairs	32	64	ffnn_simple_w32	ffnn_simple_w64	0.710261	0.708193	-0.002068	0.000750	-2.7560	5.851e-03	2.926e-02	True
+allpairs	32	128	ffnn_simple_w32	ffnn_simple_w128	0.710261	0.706856	-0.003404	0.000988	-3.4457	5.696e-04	3.987e-03	True
+allpairs	32	256	ffnn_simple_w32	ffnn_simple_w256	0.710261	0.709767	-0.000493	0.001011	-0.4880	6.255e-01	6.255e-01	False
+allpairs	32	512	ffnn_simple_w32	ffnn_simple_w512	0.710261	0.711689	+0.001429	0.001045	1.3675	1.715e-01	5.014e-01	False
+allpairs	64	128	ffnn_simple_w64	ffnn_simple_w128	0.708193	0.706856	-0.001337	0.000921	-1.4510	1.468e-01	5.014e-01	False
+allpairs	64	256	ffnn_simple_w64	ffnn_simple_w256	0.708193	0.709767	+0.001574	0.001027	1.5327	1.253e-01	5.014e-01	False
+allpairs	64	512	ffnn_simple_w64	ffnn_simple_w512	0.708193	0.711689	+0.003496	0.000977	3.5772	3.473e-04	2.778e-03	True
+allpairs	128	256	ffnn_simple_w128	ffnn_simple_w256	0.706856	0.709767	+0.002911	0.000627	4.6459	3.386e-06	3.047e-05	True
+allpairs	128	512	ffnn_simple_w128	ffnn_simple_w512	0.706856	0.711689	+0.004833	0.000879	5.5007	3.782e-08	3.782e-07	True
+allpairs	256	512	ffnn_simple_w256	ffnn_simple_w512	0.709767	0.711689	+0.001922	0.000581	3.3072	9.422e-04	5.653e-03	True

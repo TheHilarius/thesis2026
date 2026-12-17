@@ -1,0 +1,3 @@
+family	batch_tag	anchor	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+vs_anchor	bs64	bs256	ffnn_simple_w512_bs64	ffnn_simple_w512_bs256	0.714174	0.715792	-0.001617	0.000553	-2.9237	3.459e-03	3.459e-03	True
+vs_anchor	bs512	bs256	ffnn_simple_w512_bs512	ffnn_simple_w512_bs256	0.717205	0.715792	+0.001413	0.000431	3.2800	1.038e-03	2.076e-03	True

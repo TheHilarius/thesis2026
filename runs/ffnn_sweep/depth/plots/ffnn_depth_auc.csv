@@ -1,0 +1,3 @@
+model_id,model_key,pooled_auc,fold_std,n_params,anchor,file
+ffnn_simple_w512,ffnn_simple,0.711689,0.005534,9339905,True,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_124814.json
+ffnn_2layer_w512,ffnn_2layer,0.707960,0.006630,9602561,False,cv_results_ffnn_2layer_w512_emb_esmc300m_win_padtoken_ffnn_20261207_132446.json

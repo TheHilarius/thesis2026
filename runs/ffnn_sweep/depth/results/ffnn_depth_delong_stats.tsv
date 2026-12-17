@@ -1,0 +1,2 @@
+family	model	anchor	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+vs_anchor	ffnn_2layer_w512	ffnn_simple_w512	ffnn_2layer_w512	ffnn_simple_w512	0.707960	0.711689	-0.003729	0.000931	-4.0047	6.209e-05	6.209e-05	True

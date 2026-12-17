@@ -1,0 +1,4 @@
+family	dropout_a	dropout_b	name_a	name_b	auc_a	auc_b	delta	se	z	p	p_adj	significant
+allpairs	dp0.0	dp0.2	ffnn_simple_w512_dp0.0	ffnn_simple_w512_dp0.2	0.711730	0.712098	+0.000368	0.000563	0.6537	5.133e-01	7.960e-01	False
+allpairs	dp0.0	dp0.5	ffnn_simple_w512_dp0.0	ffnn_simple_w512_dp0.5	0.711730	0.712789	+0.001060	0.000900	1.1779	2.389e-01	7.166e-01	False
+allpairs	dp0.2	dp0.5	ffnn_simple_w512_dp0.2	ffnn_simple_w512_dp0.5	0.712098	0.712789	+0.000691	0.000818	0.8452	3.980e-01	7.960e-01	False

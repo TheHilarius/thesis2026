@@ -1,0 +1,6 @@
+width,model_key,pooled_auc,fold_std,n_params,anchor,file
+32,ffnn_simple,0.710261,0.005277,583745,True,cv_results_ffnn_simple_w32_emb_esmc300m_win_padtoken_ffnn_20261207_124812.json
+64,ffnn_simple,0.708193,0.005194,1167489,False,cv_results_ffnn_simple_w64_emb_esmc300m_win_padtoken_ffnn_20261207_124759.json
+128,ffnn_simple,0.706856,0.005693,2334977,False,cv_results_ffnn_simple_w128_emb_esmc300m_win_padtoken_ffnn_20261207_124755.json
+256,ffnn_simple,0.709767,0.005297,4669953,False,cv_results_ffnn_simple_w256_emb_esmc300m_win_padtoken_ffnn_20261207_124814.json
+512,ffnn_simple,0.711689,0.005534,9339905,False,cv_results_ffnn_simple_w512_emb_esmc300m_win_padtoken_ffnn_20261207_124814.json
