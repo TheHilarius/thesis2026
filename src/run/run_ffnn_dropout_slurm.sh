@@ -11,9 +11,10 @@
 
 # FFNN dropout sweep: clone of run_ffnn_lr_slurm.sh. One dropout per array
 # task, anchored at the accumulated simple-grid winner: MODEL=ffnn_simple
-# (1-layer, depth verdict), WIDTH=512 (width verdict), lr=1e-3 (06a's
-# DEFAULT --lr, so no LR env here; lr verdict: DeLong-tied 1e-4 vs 1e-3,
-# default kept).
+# (1-layer, depth verdict) and WIDTH=512 (width verdict). LR is an
+# OPTIONAL pass-through: unset/empty (default) -> --lr omitted -> 06a
+# default (lr 1e-3) applies, preserving the original default-lr behavior
+# exactly; set it for carried-anchor grids (new-anchor example below).
 # Same data/protocol as the width/lr sweeps: emb_esmc300m_win_padtoken
 # windows, flattened (L,D)->(L*D) per row, 30 epochs / patience 5 /
 # per-fold seeds, VARIANT=flank5_rmdup_updated_h6_pepcut1 (GO-FORWARD h6
@@ -39,6 +40,9 @@
 #   OUT="runs/ffnn_sweep/dropout"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",EPOCHS=2,CV_MODE=flat,ALL src/run/run_ffnn_dropout_slurm.sh
 # Custom dropout grid (array size must match count; e.g. 2 values -> --array=0-1):
 #   OUT="runs/ffnn_sweep/dropout"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-1 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",DROPOUTS="0.0 0.5",CV_MODE=flat,ALL src/run/run_ffnn_dropout_slurm.sh
+# New-anchor grid at a carried lr (own campaign dir so the default-lr
+# record runs/ffnn_sweep/dropout stays untouched):
+#   OUT="runs/ffnn_sweep/dropout_lr1e-4"; mkdir -p "$OUT/logs/slurm" && sbatch --array=0-2 --output="$OUT/logs/slurm/%A_%a.out" --error="$OUT/logs/slurm/%A_%a.err" --export=RUN="$OUT",MODEL=ffnn_simple,WIDTH=512,LR=1e-4,CV_MODE=flat,ALL src/run/run_ffnn_dropout_slurm.sh
 
 set -euo pipefail
 
@@ -72,7 +76,13 @@ FEAT="${FEAT:-emb_esmc300m_win_padtoken}"
 OUT="${RUN:-runs/ffnn_sweep/dropout}"
 MODEL="${MODEL:-ffnn_simple}"
 WIDTH="${WIDTH:-512}"
-# lr intentionally NOT set: anchor lr = 1e-3 is 06a's --lr default.
+# Optional LR pass-through: empty (default) -> --lr omitted -> 06a default
+# (lr 1e-3) applies. MODEL_ARGS is built once here so both branches (local
+# fallback + array) use identical logic; call sites expand it with the
+# portable set -u safe idiom (no-op when empty on any bash version).
+LR="${LR:-}"
+MODEL_ARGS=()
+if [ -n "$LR" ]; then MODEL_ARGS+=(--lr "$LR"); fi
 
 # Slurm task logs land under OUT/logs/slurm (sbatch does not create it);
 # session-D analysis outputs go into OUT/results.
@@ -108,6 +118,7 @@ if [ -z "${SLURM_ARRAY_TASK_ID:-}" ]; then
             --model "$MODEL" \
             --features "$FEAT" \
             --width "$WIDTH" \
+            "${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"}" \
             --dropout "$DP" \
             --epochs "$EPOCHS" \
             --patience "$PATIENCE" \
@@ -130,6 +141,7 @@ else
         --model "$MODEL" \
         --features "$FEAT" \
         --width "$WIDTH" \
+        "${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"}" \
         --dropout "$DP" \
         --epochs "$EPOCHS" \
         --patience "$PATIENCE" \
