@@ -23,7 +23,9 @@ Inputs (all nested-CV, all flank5_rmdup rows + h6_pepcut1 folds):
   xgb 300M  : runs/dimselect_flank5_6b_rmdup_h6/models/dimselect/cv_results_xgb_emb_esmc300m_win_padtoken_dimselect_top643_xgb_20261119_072349.json
   xgb 6B    : runs/dimselect_flank5_6b_rmdup_h6/models/dimselect/cv_results_xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb_20261118_212628.json
   xgb 6B tuned (NEW run)    : runs/xgb_6b_dimselect1437_tuned_nested/models/dimselect/cv_results_*.json
-  ffnn/cnn 300M + 6B        : runs/embedding_compare_6b/<key>/models/*/cv_results_*.json
+  ffnn 300M + 6B            : runs/embedding_compare_6b/<key>/models/*/cv_results_*.json
+  cnn 300M (round-2 champ)  : runs/cnn_sweep/nested_final/models/cnn/cv_results_*.json
+  cnn 6B (round-2 champ)    : runs/embedding_compare_6b/cnn_6b_r2/models/cnn/cv_results_*.json
   ffnn/cnn 6B tuned (NEW)   : runs/<m>_optuna_emb_esmc6b_win_padtoken/refit_predictions.json
                                 (patched 06e/05e --refit dump; run
                                  src/run/run_6b_refit_dump_slurm.sh first)
@@ -58,7 +60,11 @@ from scipy.stats import norm  # noqa: E402
 from sklearn.metrics import roc_auc_score  # noqa: E402
 
 ALPHA = 0.05
-C_GRAY, C_300M, C_6B, C_TUNED = "#999999", "#DDCC77", "#44AA99", "#882255"
+# House colors (Dec 17, user spec): 300M = the thesis salmon red (#EE6677,
+# ESM-C convention used elsewhere); 6B = darker salmon (#B24C59, same hue
+# ~75% brightness); tuned/optuna arm = blue (#4477AA, Paul Tol). Baseline
+# stays gray.
+C_GRAY, C_300M, C_6B, C_TUNED = "#999999", "#EE6677", "#B24C59", "#4477AA"
 DATA_LABEL = "flank5_rmdup rows, h6_pepcut1 folds, N=45,278, nested 6x5=30"
 
 BLOSUM = "runs/r19_rmdup/h6/models/flat/cv_results_xgb_blosum50_flat_20261114_004521.json"
@@ -69,8 +75,11 @@ XGB6B_UNTUNED = ("runs/dimselect_flank5_6b_rmdup_h6/models/dimselect/"
 XGB6B_TUNED_GLOB = "runs/xgb_6b_dimselect1437_tuned_nested/models/dimselect/cv_results_*.json"
 FFNN300_GLOB = "runs/embedding_compare_6b/ffnn_300m/models/*/cv_results_*.json"
 FFNN6B_GLOB = "runs/embedding_compare_6b/ffnn_6b/models/*/cv_results_*.json"
-CNN300_GLOB = "runs/embedding_compare_6b/cnn_300m/models/*/cv_results_*.json"
-CNN6B_GLOB = "runs/embedding_compare_6b/cnn_6b/models/*/cv_results_*.json"
+# CNN arm = round-2 locked champion (Dec 17): cnn_simple_k19 c128 +
+# dropout 0.2 + pool meanmax + lr 3e-4 + bs256. Supersedes the Dec-9
+# old-spec nested runs (archived as spec-sensitivity records).
+CNN300_GLOB = "runs/cnn_sweep/nested_final/models/cnn/cv_results_*.json"
+CNN6B_GLOB = "runs/embedding_compare_6b/cnn_6b_r2/models/cnn/cv_results_*.json"
 FFNN6B_TUNED = "runs/ffnn_optuna_emb_esmc6b_win_padtoken/refit_predictions.json"
 CNN6B_TUNED = "runs/cnn_optuna_emb_esmc6b_win_padtoken/refit_predictions.json"
 
@@ -473,8 +482,9 @@ if __name__ == "__main__":
                "baseline (defaults). Pairs (Holm-corrected paired DeLong on pooled "
                "predictions, significant pairs bracketed only): same model 300M vs "
                "6B. XGB arm: supervised dimselect top-N raw dims (300M N=643, 6B "
-               "N=1437 pinned default); FFNN w512/lr1e-4/dp0.5/bs512 and CNN k19 "
-               "c128 carry the flat-search configs as-is. y-axis 0-1; chance 0.5.")
+               "N=1437 pinned default); FFNN w512/lr1e-4/dp0.5/bs512 and CNN "
+               "k19/c128/dp0.2/pool-meanmax/lr3e-4/bs256 (round-2 locked champion) "
+               "carry the flat-grid-search configs as-is. y-axis 0-1; chance 0.5.")
 
     if args.figure in ("both", "tuning"):
         print("\n== figure 2 (tuning) ==")
@@ -485,7 +495,9 @@ if __name__ == "__main__":
                results_dir / "fig2_tuning_delong.tsv", m["title"],
                "6B models, fully nested: untuned vs tuned. XGB untuned = registry "
                "defaults on dimselect N=1437; XGB tuned = optuna full-space winner "
-               "(md 5, lr 0.054, 419 trees). FFNN/CNN untuned = flat-search configs "
+               "(md 5, lr 0.054, 419 trees). FFNN untuned = flat-search config "
+               "(w512/lr1e-4/dp0.5/bs512) on raw 6B windows; CNN untuned = "
+               "round-2 locked champion (k19/c128/dp0.2/pool-meanmax/lr3e-4/bs256) "
                "on raw 6B windows; tuned = per-outer optuna winners, 3-seed refits "
                "on full outer-train scored on the untouched outer bucket "
                "(bar = pooled ensemble of the 3-seed-averaged predictions). Gray: "
