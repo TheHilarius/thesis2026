@@ -9,15 +9,20 @@ Datasets (--dataset):
             hla_b0702, ...). Reads data/processed/<allele>/df_all.csv +
             the per-encoding CSVs produced by the external-allele R
             chain.
-  assarsson           The Assarsson external set (07_external_eval's
-            data, replayed through fold artifacts). Reads
+  assarsson           The Assarsson external set, replayed through fold
+            artifacts. LOCKED CAMPAIGN POLICY: 9-MERS ONLY — the scored
+            table is filtered to pep_length == 9 (73 rows, 47 pos /
+            26 neg, hard-asserted); the 31 10-mers stay parked in the
+            base tables, never deleted. Reads
             data/processed/df_assarsson.csv (meta) +
-            data/processed/df_<enc>_assarsson.csv per CSV component.
-            NOTE: the existing df_*_assarsson.csv encodings were built
-            for the OLD 29-mer campaign (609 features); canonical
-            flank5 19-mer models expect 399. Regenerate the encoding at
-            FLANK_SIZE=5 before scoring with the h6 canonical models —
-            the feature-count guard refuses mismatches.
+            data/processed/df_<comp>_assarsson.csv per CSV component;
+            EMBEDDING components read session 1's prepared H5
+            (data/processed/embeddings_prepared/assarsson/
+            <emb_key>_prepared_assarsson9mer.h5, or --emb-h5) and the
+            matrix is rebuilt through each fold's saved artifacts
+            exactly as the a0101 mode does (04 load_all_components
+            precedent). The feature-count guard still refuses any
+            mismatch vs the run's feature_names.json.
 
 Loading the models: --run-tag is the training run-tag prefix; ALL saved
 nested-CV inner models ({run_tag}_outer{i}_inner{j}.pkl in --model-dir)
@@ -61,10 +66,17 @@ Usage:
         --model xgb --features sparse_esmc_win_padtoken \\
         --pca 4 --pca-mode flat
 
-    # Assarsson (CSV-only feature sets; encoding must match training):
+    # Assarsson (CSV feature sets; encoding must match training):
     python 14_predict_external.py --dataset assarsson \\
         --model-dir <dir> --run-tag xgb_blosum50_flat \\
         --model xgb --features blosum50
+
+    # Assarsson, embedding feature set (dimselect top1437 run):
+    python 14_predict_external.py --dataset assarsson \\
+        --model-dir runs/dimselect_flank5_6b_rmdup_h6/models/dimselect \\
+        --run-tag xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb \\
+        --model xgb --features emb_esmc6b_win_padtoken \\
+        --pca-mode dimselect
 
     # REVERSE (a0201 dataset with an allele-trained model; unprefixed
     # 0201 run-tags are refused — models never score their own data):
@@ -85,6 +97,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import h5py
 from sklearn.metrics import confusion_matrix, roc_auc_score, roc_curve
 
 # ── Reverse-mode prefixes: run-tag prefixes of models trained on a
@@ -156,6 +169,11 @@ def parse_args():
                    help="Output dir (a0101 default: "
                         "data/processed/hla_a0101/predictions; assarsson "
                         "default: results/external)")
+    p.add_argument("--emb-h5", default=None,
+                   help="assarsson + embedding components: prepared-H5 "
+                        "path (default: data/processed/embeddings_prepared/"
+                        "assarsson/<emb_key>_prepared_assarsson9mer.h5 — "
+                        "session 1's manifest naming)")
     return p.parse_args()
 
 
@@ -252,7 +270,20 @@ def check_prereqs_a0101(feat_cfg, model_dir, run_tag):
     return missing
 
 
-def check_prereqs_assarsson(feat_cfg, model_dir, run_tag):
+def _resolve_assarsson_emb_h5(args, emb_key):
+    """Prepared-H5 path for an assarsson embedding component.
+
+    Session 1's manifest naming (data/processed/embeddings_prepared/
+    assarsson/<emb_key>_prepared_assarsson9mer.h5); --emb-h5 overrides
+    (required whenever a run consumed a differently-named file).
+    """
+    if args.emb_h5:
+        return Path(args.emb_h5)
+    return (config.DATA_DIR / "embeddings_prepared" / "assarsson"
+            / f"{emb_key}_prepared_assarsson9mer.h5")
+
+
+def check_prereqs_assarsson(feat_cfg, model_dir, run_tag, args):
     """All assarsson-mode inputs: meta, per-component encodings, models."""
     missing = []
     meta_path = config.DATA_DIR / "df_assarsson.csv"
@@ -263,11 +294,13 @@ def check_prereqs_assarsson(feat_cfg, model_dir, run_tag):
              "missing — check data/processed/"))
     csv_comps, emb_comps = M.resolve_components(feat_cfg)
     for comp in emb_comps:
-        missing.append(
-            (f"embedding component '{comp['_key']}'",
-             "assarsson mode supports CSV-only feature sets (06_external_"
-             "eval precedent); embedding artifacts were never built for "
-             "the Assarsson chain"))
+        h5_path = _resolve_assarsson_emb_h5(args, comp["embedding_key"])
+        if not h5_path.exists():
+            missing.append(
+                (str(h5_path),
+                 "prepared Assarsson H5 missing — run session 1's "
+                 "embedding chain (see data/processed/embeddings_"
+                 "assarsson/MANIFEST.md)"))
     for comp in csv_comps:
         enc_path = config.DATA_DIR / f"df_{comp['_key']}_assarsson.csv"
         if enc_path.exists():
@@ -339,52 +372,88 @@ def load_data_a0101(feat_cfg, args):
     return df, csv_feature_cols, emb_data_dict
 
 
-def load_data_assarsson(feat_cfg, saved_names):
+def load_data_assarsson(feat_cfg, saved_names, args):
     """
     Load the Assarsson set: per-component encoding CSVs joined 1:1 on
-    peptide, merged with the meta table (07_external_eval layout).
+    peptide, merged with the meta table (07_external_eval layout), then
+    FILTERED to the locked campaign policy — 9-MERS ONLY (73 rows,
+    47 pos / 26 neg, hard-asserted; the 31 10-mers stay parked in the
+    base tables, never deleted).
+
+    Embedding components load session 1's prepared H5 and are aligned
+    with the filtered rows by peptide (bidirectional assert) and by the
+    baked labels — never positional-only. The emb_data dict mirrors
+    04's load_embedding_data (windows branch) + load_all_components
+    extras, so prepare_external() replays each fold's artifacts
+    unchanged.
+
     Feature columns are taken verbatim from the training feature names,
     so the matrix matches training column-for-column.
     """
     csv_comps, emb_comps = M.resolve_components(feat_cfg)
-    if emb_comps:
-        sys.exit("FATAL: assarsson mode supports CSV-only feature sets "
-                 "(07_external_eval precedent).")
-    if not csv_comps:
-        sys.exit("FATAL: feature set has no CSV components.")
+    if not csv_comps and not emb_comps:
+        sys.exit("FATAL: feature set has no components.")
 
-    df = None
-    for comp in csv_comps:
-        enc_path = config.DATA_DIR / f"df_{comp['_key']}_assarsson.csv"
-        print(f"\n  Loading encoding CSV: {enc_path}")
-        cdf = pd.read_csv(enc_path)
-        if df is None:
-            df = cdf
-        else:
-            drop = [c for c in ("peptide", config.LABEL_COL)
-                    if c in cdf.columns]
-            df = df.merge(cdf.drop(columns=drop), on="peptide",
-                          validate="one_to_one")
-
+    # ── Meta join (authoritative labels + context columns) ──
     meta_path = config.DATA_DIR / "df_assarsson.csv"
-    meta_cols = ["peptide", "classification", "pep_length", "true_label",
-                 "rank", "ba_rank"]
+    meta_cols = ["peptide", "classification", "pep_length", config.LABEL_COL,
+                 "true_label", "rank", "ba_rank"]
     meta = pd.read_csv(meta_path)
     absent = [c for c in meta_cols if c not in meta.columns]
     if absent:
         sys.exit(f"FATAL: meta table {meta_path} lacks columns: {absent}")
-    df = df.merge(meta[meta_cols], on="peptide", how="left",
-                  validate="one_to_one")
+
+    if csv_comps:
+        df = None
+        for comp in csv_comps:
+            enc_path = config.DATA_DIR / f"df_{comp['_key']}_assarsson.csv"
+            print(f"\n  Loading encoding CSV: {enc_path}")
+            cdf = pd.read_csv(enc_path)
+            if df is None:
+                df = cdf
+            else:
+                drop = [c for c in ("peptide", config.LABEL_COL)
+                        if c in cdf.columns]
+                df = df.merge(cdf.drop(columns=drop), on="peptide",
+                              validate="one_to_one")
+        # Encoding CSVs may carry their own label/true_label copies —
+        # drop them so the merge never suffixes (meta is authoritative).
+        dup_meta_cols = [c for c in meta_cols
+                         if c != "peptide" and c in df.columns]
+        if dup_meta_cols:
+            df = df.drop(columns=dup_meta_cols)
+        df = df.merge(meta[meta_cols], on="peptide", how="left",
+                      validate="one_to_one")
+    else:
+        # Pure-embedding feature set: the meta table IS the frame.
+        print("\n  No CSV components — using the meta table directly.")
+        df = meta[meta_cols].copy()
     if df["classification"].isna().any():
         sys.exit("FATAL: meta merge failed for some peptides "
                  "(classification is NaN — peptide mismatch).")
 
+    # ── LOCKED POLICY: score 9-mers only; 10-mers stay parked ──
+    df = df[df["pep_length"] == 9].reset_index(drop=True)
+    n_rows = len(df)
     n_pos = int((df[config.LABEL_COL] == 1).sum())
     n_neg = int((df[config.LABEL_COL] == 0).sum())
-    print(f"\nAssarsson data: {len(df)} rows x {df.shape[1]} columns")
+    print(f"\nAssarsson data (9-mer policy): {n_rows} rows x "
+          f"{df.shape[1]} columns")
     print(f"  Positives: {n_pos}  Negatives: {n_neg}")
+    if (n_rows, n_pos, n_neg) != (73, 47, 26):
+        sys.exit(
+            f"FATAL: 9-mer subset is ({n_rows}, {n_pos}, {n_neg}) "
+            f"(rows, pos, neg) — the locked campaign policy expects "
+            f"(73, 47, 26). The base table changed; refusing to score.")
 
-    csv_feature_cols = list(saved_names)
+    # ── Training feature columns, verbatim (CSV portion) ──
+    # Embedding-comp features (named "<emb_key>_PC####" / pooled /
+    # flat-PCA names in feature_names.json) are NOT dataframe columns —
+    # they are rebuilt from the prepared H5 in prepare_external().
+    emb_prefixes = tuple(f"{comp['embedding_key']}_"
+                         for comp in emb_comps)
+    csv_feature_cols = [c for c in saved_names
+                        if not c.startswith(emb_prefixes)]
     absent_feats = [c for c in csv_feature_cols if c not in df.columns]
     if absent_feats:
         sys.exit(f"FATAL: {len(absent_feats)} training feature columns "
@@ -393,7 +462,71 @@ def load_data_assarsson(feat_cfg, saved_names):
                  f"training-time window size (FLANK_SIZE=5 for the "
                  f"flank5 19-mer models).")
     print(f"  CSV features:    {len(csv_feature_cols)}")
-    return df, csv_feature_cols, {}
+
+    # ── Embedding components: session 1's prepared H5 ──
+    pca_override = (M.parse_pca_value(args.pca)
+                    if args.pca is not None else None)
+    dims = (M.parse_dims_value(args.dims)
+            if args.dims is not None else None)
+    emb_data_dict = {}
+    for comp in emb_comps:
+        comp_key = comp["_key"]
+        emb_key = comp["embedding_key"]
+        h5_path = _resolve_assarsson_emb_h5(args, emb_key)
+        if not h5_path.exists():
+            sys.exit(f"FATAL: prepared Assarsson H5 not found: {h5_path}")
+        print(f"\n  Loading embedding component '{emb_key}': {h5_path}")
+        with h5py.File(h5_path, "r") as f:
+            h5_peps = [p.decode() if isinstance(p, bytes) else str(p)
+                       for p in f["peptide_seqs"][:]]
+            emb_data = {
+                # mirrors 04.load_embedding_data (windows branch)
+                "kind": "windows",
+                "regions": {},
+                "labels": f["labels"][:],
+                "folds": f["folds"][:],
+                "pad_counts": f["pad_counts"][:].astype(np.float32),
+                "emb_dim": int(f.attrs.get("emb_dim", 0)),
+                "window": int(f.attrs.get("window", 29)),
+                "n_samples": int(f.attrs.get("n_samples",
+                                             len(f["labels"]))),
+                "prepared_path": str(h5_path),
+                "embedding_key": emb_key,
+            }
+        # Alignment guards — bidirectional, never positional-only.
+        if emb_data["n_samples"] != len(df):
+            sys.exit(
+                f"FATAL: prepared H5 has {emb_data['n_samples']} rows "
+                f"but the 9-mer table has {len(df)}.")
+        if h5_peps != df["peptide"].tolist():
+            sys.exit("FATAL: prepared-H5 peptide order does not match "
+                     "the 9-mer meta order (bidirectional check failed).")
+        if not np.array_equal(
+                np.asarray(emb_data["labels"]).astype(int),
+                df[config.LABEL_COL].to_numpy().astype(int)):
+            sys.exit("FATAL: prepared-H5 labels differ from the meta "
+                     "labels (47 pos / 26 neg expected).")
+        # Extras mirroring 04.load_all_components
+        emb_data["pca_components"] = comp.get("pca_components", 50)
+        emb_data["pca_mode"] = args.pca_mode
+        emb_data["pool"] = args.pool
+        emb_data["pool_mask"] = args.pool_mask
+        if dims is not None:
+            emb_data["dims"] = list(dims)
+        if pca_override is not None:
+            if isinstance(pca_override, dict):
+                if comp_key in pca_override:
+                    emb_data["pca_components"] = pca_override[comp_key]
+            else:
+                emb_data["pca_components"] = pca_override
+        emb_data_dict[comp_key] = emb_data
+        print(f"    windows: {emb_data['n_samples']} x "
+              f"{emb_data['window']} x {emb_data['emb_dim']} "
+              f"(peptides/labels aligned; folds "
+              f"{sorted(set(emb_data['folds'].tolist()))})")
+    if emb_data_dict:
+        print(f"  Embedding comps: {len(emb_data_dict)}")
+    return df, csv_feature_cols, emb_data_dict
 
 
 def prepare_external(df, csv_feature_cols, emb_data_dict, fold_artifacts):
@@ -566,13 +699,16 @@ def main():
         print(f"  PCA override: {args.pca}")
     if args.dims is not None:
         print(f"  Dims:         {args.dims}")
+    if args.emb_h5 is not None:
+        print(f"  Emb H5:       {args.emb_h5}")
     print("=" * 80)
 
     # ── Prerequisites: list EVERYTHING missing, then exit once ──
     if args.dataset == "a0101":
         missing = check_prereqs_a0101(feat_cfg, model_dir, args.run_tag)
     else:
-        missing = check_prereqs_assarsson(feat_cfg, model_dir, args.run_tag)
+        missing = check_prereqs_assarsson(feat_cfg, model_dir, args.run_tag,
+                                          args)
     if missing:
         exit_with_missing(missing)
 
@@ -588,7 +724,7 @@ def main():
             feat_cfg, args)
     else:
         df, csv_feature_cols, emb_data_dict = load_data_assarsson(
-            feat_cfg, saved_names)
+            feat_cfg, saved_names, args)
 
     # ── Discover models + artifacts ──
     pairs = discover_models(model_dir, args.run_tag)
@@ -728,6 +864,7 @@ def main():
         "pca": args.pca,
         "dims": args.dims,
         "pool": args.pool,
+        "emb_h5": args.emb_h5,
         "n_models": len(all_probs),
         "n_rows": int(len(y_true)),
         "n_pos": int(y_true.sum()),
@@ -745,6 +882,9 @@ def main():
         "data": (str(config.RAW_DATA_PATH)
                  if args.dataset == "a0101"
                  else str(config.DATA_DIR / "df_assarsson.csv")),
+        "policy": ("9mer_only (pep_length==9, 73 rows — locked campaign "
+                   "policy; the 31 10-mers stay parked in the base tables)"
+                   if args.dataset == "assarsson" else None),
     }
     if niner is not None:
         payload["9mer_only"] = niner

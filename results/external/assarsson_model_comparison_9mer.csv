@@ -1,0 +1,9 @@
+model,feature_set,family,cv_pooled_auc,external_auroc,external_auprc,external_acc@0.5,tn,fp,fn,tp,n_models,note
+NetMHCpan EL %rank,rank (joined by 10_assarsson_preparation.R),baseline,-,0.7038,0.8159,0.6712,16,10,14,33,-,score=-rank; cutoff rank<0.5 (SB)
+NetMHCpan BA %rank,ba_rank (joined by 10_assarsson_preparation.R),baseline,-,0.7954,0.8787,0.7534,16,10,8,39,-,score=-ba_rank; cutoff ba_rank<0.5 (SB)
+"XGB blosum50 (baseline, dedup+h6)",blosum50 (19-mer flat),xgb,0.7688 ± 0.0065,0.725,0.8077,0.589,23,3,27,20,30,assarsson_xgb_blosum50_flat_metrics_20261221_144819.json
+XGB blosum50 (optuna tuned),blosum50 (19-mer flat),xgb,0.7735 ± 0.0054,0.7324,0.8074,0.5616,23,3,29,18,30,assarsson_xgb_blosum50_flat_xgblr0p0243566660238978n2472_metrics_20261221_144937.json
+CNN 6B champion (k19 c128 dp0.2 meanmax),emb_esmc6b_win_padtoken (raw 19x2560),cnn,0.7359 ± 0.0040,0.6211,0.7333,0.4384,22,4,37,10,30,assarsson_cnn_simple_k19_c128_emb_esmc6b_win_padtoken_cnn_metrics_20261221_145326.json
+FFNN 6B champion (w512 dp0.5),emb_esmc6b_win_padtoken (raw 19x2560),ffnn,0.7355 ± 0.0044,0.6113,0.7339,0.3836,23,3,42,5,30,assarsson_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_metrics_20261221_145347.json
+"XGB dimselect top1437 (6B, untuned arm)",emb_esmc6b_win_padtoken (dimselect 19x1437),xgb,0.7188 ± 0.0042,0.5646,0.722,0.3836,24,2,43,4,30,assarsson_xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb_metrics_20261221_145156.json
+XGB handcrafted+blosum50 (optuna tuned),handcrafted + blosum50 (19-mer flat),xgb,-,-,-,-,-,-,-,-,-,PENDING — no metrics JSON yet

@@ -1,0 +1,148 @@
+{
+  "dataset": "assarsson",
+  "edition": "hla0201",
+  "run_tag": "xgb_blosum50_flat",
+  "model_dir": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/runs/r19_rmdup/h6/models/flat",
+  "model": "xgb",
+  "features": "blosum50",
+  "pca_mode": "flat",
+  "pca": null,
+  "dims": null,
+  "pool": null,
+  "emb_h5": null,
+  "n_models": 30,
+  "n_rows": 73,
+  "n_pos": 47,
+  "n_neg": 26,
+  "timestamp": "20261221_144819",
+  "metrics": {
+    "auc_roc": 0.7250409165302781,
+    "auc_pr": 0.80765537201459,
+    "accuracy": 0.589041095890411,
+    "f1": 0.5714285714285714,
+    "mcc": 0.31970887098422857,
+    "sensitivity": 0.425531914893617,
+    "specificity": 0.8846153846153846,
+    "ppv": 0.8695652173913043,
+    "npv": 0.46
+  },
+  "confusion": {
+    "tn": 23,
+    "fp": 3,
+    "fn": 27,
+    "tp": 20
+  },
+  "youden": {
+    "threshold": 0.3593144714832306,
+    "metrics": {
+      "auc_roc": 0.7250409165302781,
+      "auc_pr": 0.80765537201459,
+      "accuracy": 0.7123287671232876,
+      "f1": 0.7341772151898734,
+      "mcc": 0.48412549500143326,
+      "sensitivity": 0.6170212765957447,
+      "specificity": 0.8846153846153846,
+      "ppv": 0.90625,
+      "npv": 0.5609756097560976
+    },
+    "confusion": {
+      "tn": 23,
+      "fp": 3,
+      "fn": 18,
+      "tp": 29
+    }
+  },
+  "score_summary": {
+    "pos_mean": 0.4155445992946625,
+    "pos_std": 0.24793823063373566,
+    "neg_mean": 0.2178114503622055,
+    "neg_std": 0.19668781757354736
+  },
+  "per_model_auc": {
+    "n_models": 30,
+    "mean": 0.7073104200763776,
+    "std": 0.0263084769692951,
+    "min": 0.6612111292962357,
+    "max": 0.762684124386252,
+    "values": {
+      "prob_outer0_inner0": 0.698,
+      "prob_outer0_inner1": 0.6858,
+      "prob_outer0_inner2": 0.6997,
+      "prob_outer0_inner3": 0.6612,
+      "prob_outer0_inner4": 0.7316,
+      "prob_outer1_inner0": 0.698,
+      "prob_outer1_inner1": 0.7152,
+      "prob_outer1_inner2": 0.7627,
+      "prob_outer1_inner3": 0.698,
+      "prob_outer1_inner4": 0.6915,
+      "prob_outer2_inner0": 0.6858,
+      "prob_outer2_inner1": 0.7152,
+      "prob_outer2_inner2": 0.7529,
+      "prob_outer2_inner3": 0.725,
+      "prob_outer2_inner4": 0.6858,
+      "prob_outer3_inner0": 0.6997,
+      "prob_outer3_inner1": 0.7627,
+      "prob_outer3_inner2": 0.7529,
+      "prob_outer3_inner3": 0.7079,
+      "prob_outer3_inner4": 0.7136,
+      "prob_outer4_inner0": 0.6612,
+      "prob_outer4_inner1": 0.698,
+      "prob_outer4_inner2": 0.725,
+      "prob_outer4_inner3": 0.7079,
+      "prob_outer4_inner4": 0.6809,
+      "prob_outer5_inner0": 0.7316,
+      "prob_outer5_inner1": 0.6915,
+      "prob_outer5_inner2": 0.6858,
+      "prob_outer5_inner3": 0.7136,
+      "prob_outer5_inner4": 0.6809
+    }
+  },
+  "data": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/data/processed/df_assarsson.csv",
+  "policy": "9mer_only (pep_length==9, 73 rows \u2014 locked campaign policy; the 31 10-mers stay parked in the base tables)",
+  "9mer_only": {
+    "n": 73,
+    "metrics": {
+      "auc_roc": 0.7250409165302781,
+      "auc_pr": 0.80765537201459,
+      "accuracy": 0.589041095890411,
+      "f1": 0.5714285714285714,
+      "mcc": 0.31970887098422857,
+      "sensitivity": 0.425531914893617,
+      "specificity": 0.8846153846153846,
+      "ppv": 0.8695652173913043,
+      "npv": 0.46
+    },
+    "confusion": {
+      "tn": 23,
+      "fp": 3,
+      "fn": 27,
+      "tp": 20
+    }
+  },
+  "by_classification": {
+    "Cryptic": {
+      "n": 29,
+      "mean_prob": 0.3841,
+      "pos_rate": 1.0,
+      "accuracy": 0.4138
+    },
+    "Dominant": {
+      "n": 12,
+      "mean_prob": 0.498,
+      "pos_rate": 1.0,
+      "accuracy": 0.5
+    },
+    "Negative": {
+      "n": 26,
+      "mean_prob": 0.2178,
+      "pos_rate": 0.0,
+      "accuracy": 0.8846
+    },
+    "Subdominant": {
+      "n": 6,
+      "mean_prob": 0.4026,
+      "pos_rate": 1.0,
+      "accuracy": 0.3333
+    }
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "dataset": "assarsson",
+  "edition": "hla0201",
+  "run_tag": "xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb",
+  "model_dir": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/runs/dimselect_flank5_6b_rmdup_h6/models/dimselect",
+  "model": "xgb",
+  "features": "emb_esmc6b_win_padtoken",
+  "pca_mode": "dimselect",
+  "pca": null,
+  "dims": null,
+  "pool": null,
+  "emb_h5": null,
+  "n_models": 30,
+  "n_rows": 73,
+  "n_pos": 47,
+  "n_neg": 26,
+  "timestamp": "20261221_145156",
+  "metrics": {
+    "auc_roc": 0.5646481178396072,
+    "auc_pr": 0.7219845202410942,
+    "accuracy": 0.3835616438356164,
+    "f1": 0.1509433962264151,
+    "mcc": 0.014267614630865512,
+    "sensitivity": 0.0851063829787234,
+    "specificity": 0.9230769230769231,
+    "ppv": 0.6666666666666666,
+    "npv": 0.3582089552238806
+  },
+  "confusion": {
+    "tn": 24,
+    "fp": 2,
+    "fn": 43,
+    "tp": 4
+  },
+  "youden": {
+    "threshold": 0.2904339134693146,
+    "metrics": {
+      "auc_roc": 0.5646481178396072,
+      "auc_pr": 0.7219845202410942,
+      "accuracy": 0.5753424657534246,
+      "f1": 0.5866666666666667,
+      "mcc": 0.23370990688836318,
+      "sensitivity": 0.46808510638297873,
+      "specificity": 0.7692307692307693,
+      "ppv": 0.7857142857142857,
+      "npv": 0.4444444444444444
+    },
+    "confusion": {
+      "tn": 20,
+      "fp": 6,
+      "fn": 25,
+      "tp": 22
+    }
+  },
+  "score_summary": {
+    "pos_mean": 0.2913615107536316,
+    "pos_std": 0.1582566350698471,
+    "neg_mean": 0.25626400113105774,
+    "neg_std": 0.11820254474878311
+  },
+  "per_model_auc": {
+    "n_models": 30,
+    "mean": 0.5374795417348609,
+    "std": 0.05504975126110939,
+    "min": 0.4337152209492635,
+    "max": 0.6456628477905074,
+    "values": {
+      "prob_outer0_inner0": 0.5589,
+      "prob_outer0_inner1": 0.6203,
+      "prob_outer0_inner2": 0.6129,
+      "prob_outer0_inner3": 0.4697,
+      "prob_outer0_inner4": 0.5573,
+      "prob_outer1_inner0": 0.5589,
+      "prob_outer1_inner1": 0.5327,
+      "prob_outer1_inner2": 0.5245,
+      "prob_outer1_inner3": 0.4337,
+      "prob_outer1_inner4": 0.5507,
+      "prob_outer2_inner0": 0.6203,
+      "prob_outer2_inner1": 0.5327,
+      "prob_outer2_inner2": 0.6457,
+      "prob_outer2_inner3": 0.5205,
+      "prob_outer2_inner4": 0.5278,
+      "prob_outer3_inner0": 0.6129,
+      "prob_outer3_inner1": 0.5245,
+      "prob_outer3_inner2": 0.6457,
+      "prob_outer3_inner3": 0.5033,
+      "prob_outer3_inner4": 0.4853,
+      "prob_outer4_inner0": 0.4697,
+      "prob_outer4_inner1": 0.4337,
+      "prob_outer4_inner2": 0.5205,
+      "prob_outer4_inner3": 0.5033,
+      "prob_outer4_inner4": 0.5188,
+      "prob_outer5_inner0": 0.5573,
+      "prob_outer5_inner1": 0.5507,
+      "prob_outer5_inner2": 0.5278,
+      "prob_outer5_inner3": 0.4853,
+      "prob_outer5_inner4": 0.5188
+    }
+  },
+  "data": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/data/processed/df_assarsson.csv",
+  "policy": "9mer_only (pep_length==9, 73 rows \u2014 locked campaign policy; the 31 10-mers stay parked in the base tables)",
+  "9mer_only": {
+    "n": 73,
+    "metrics": {
+      "auc_roc": 0.5646481178396072,
+      "auc_pr": 0.7219845202410942,
+      "accuracy": 0.3835616438356164,
+      "f1": 0.1509433962264151,
+      "mcc": 0.014267614630865512,
+      "sensitivity": 0.0851063829787234,
+      "specificity": 0.9230769230769231,
+      "ppv": 0.6666666666666666,
+      "npv": 0.3582089552238806
+    },
+    "confusion": {
+      "tn": 24,
+      "fp": 2,
+      "fn": 43,
+      "tp": 4
+    }
+  },
+  "by_classification": {
+    "Cryptic": {
+      "n": 29,
+      "mean_prob": 0.2987,
+      "pos_rate": 1.0,
+      "accuracy": 0.1379
+    },
+    "Dominant": {
+      "n": 12,
+      "mean_prob": 0.3016,
+      "pos_rate": 1.0,
+      "accuracy": 0.0
+    },
+    "Negative": {
+      "n": 26,
+      "mean_prob": 0.2563,
+      "pos_rate": 0.0,
+      "accuracy": 0.9231
+    },
+    "Subdominant": {
+      "n": 6,
+      "mean_prob": 0.2352,
+      "pos_rate": 1.0,
+      "accuracy": 0.0
+    }
+  }
+}

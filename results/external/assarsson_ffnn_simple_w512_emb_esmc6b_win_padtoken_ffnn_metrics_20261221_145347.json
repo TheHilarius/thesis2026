@@ -1,0 +1,142 @@
+{
+  "dataset": "assarsson",
+  "edition": "hla0201",
+  "family": "ffnn",
+  "run_tag": "ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn",
+  "model_dir": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/runs/embedding_compare_6b/ffnn_6b/models/ffnn",
+  "model": "ffnn_simple",
+  "features": "emb_esmc6b_win_padtoken",
+  "emb_h5": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/data/processed/embeddings_prepared/assarsson/esmc6b_win_padtoken_prepared_assarsson9mer.h5",
+  "cv_results_echo": "/net/kvasir/pool/projects1/thesis_s204692_s204581/thesis2026/runs/embedding_compare_6b/ffnn_6b/models/ffnn/cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_20261209_151517.json",
+  "arch": {
+    "channels": null,
+    "width": 512,
+    "dropout": 0.5,
+    "pool": null,
+    "lr": 0.0001,
+    "batch_size": 512,
+    "emb_dim": 2560,
+    "window": 19,
+    "in_dim": 48640,
+    "n_params": 24904705
+  },
+  "input": "raw prepared windows (no scaler \u2014 05a/06a convention)",
+  "n_models": 30,
+  "n_rows": 73,
+  "n_pos": 47,
+  "n_neg": 26,
+  "timestamp": "20261221_145347",
+  "policy": "9mer_only (pep_length==9, 73 rows \u2014 locked campaign policy; the 31 10-mers stay parked in the base tables)",
+  "cv_reference": {
+    "pooled_auc_roc_mean": 0.735536746675967,
+    "pooled_auc_roc_std": 0.004393440072504616
+  },
+  "metrics": {
+    "auc_roc": 0.6112929623567921,
+    "auc_pr": 0.7338820847250175,
+    "accuracy": 0.3835616438356164,
+    "f1": 0.18181818181818182,
+    "mcc": -0.013799247699207432,
+    "sensitivity": 0.10638297872340426,
+    "specificity": 0.8846153846153846,
+    "ppv": 0.625,
+    "npv": 0.35384615384615387
+  },
+  "confusion": {
+    "tn": 23,
+    "fp": 3,
+    "fn": 42,
+    "tp": 5
+  },
+  "youden": {
+    "threshold": 0.29941099882125854,
+    "metrics": {
+      "auc_roc": 0.6112929623567921,
+      "auc_pr": 0.7338820847250175,
+      "accuracy": 0.6164383561643836,
+      "f1": 0.65,
+      "mcc": 0.2732164890946507,
+      "sensitivity": 0.5531914893617021,
+      "specificity": 0.7307692307692307,
+      "ppv": 0.7878787878787878,
+      "npv": 0.475
+    },
+    "confusion": {
+      "tn": 19,
+      "fp": 7,
+      "fn": 21,
+      "tp": 26
+    }
+  },
+  "score_summary": {
+    "pos_mean": 0.3212973475456238,
+    "pos_std": 0.1603115350008011,
+    "neg_mean": 0.2669570744037628,
+    "neg_std": 0.14213280379772186
+  },
+  "per_model_auc": {
+    "n_models": 30,
+    "mean": 0.5993726132024004,
+    "std": 0.025342439164055368,
+    "min": 0.5540098199672667,
+    "max": 0.6407528641571194,
+    "values": {
+      "prob_outer0_inner0": 0.5802,
+      "prob_outer0_inner1": 0.6277,
+      "prob_outer0_inner2": 0.5867,
+      "prob_outer0_inner3": 0.563,
+      "prob_outer0_inner4": 0.6105,
+      "prob_outer1_inner0": 0.6195,
+      "prob_outer1_inner1": 0.6023,
+      "prob_outer1_inner2": 0.5884,
+      "prob_outer1_inner3": 0.5646,
+      "prob_outer1_inner4": 0.554,
+      "prob_outer2_inner0": 0.6383,
+      "prob_outer2_inner1": 0.59,
+      "prob_outer2_inner2": 0.5843,
+      "prob_outer2_inner3": 0.6408,
+      "prob_outer2_inner4": 0.6309,
+      "prob_outer3_inner0": 0.635,
+      "prob_outer3_inner1": 0.5957,
+      "prob_outer3_inner2": 0.6358,
+      "prob_outer3_inner3": 0.6039,
+      "prob_outer3_inner4": 0.5655,
+      "prob_outer4_inner0": 0.6031,
+      "prob_outer4_inner1": 0.5614,
+      "prob_outer4_inner2": 0.5966,
+      "prob_outer4_inner3": 0.5736,
+      "prob_outer4_inner4": 0.5966,
+      "prob_outer5_inner0": 0.6211,
+      "prob_outer5_inner1": 0.5704,
+      "prob_outer5_inner2": 0.6252,
+      "prob_outer5_inner3": 0.6007,
+      "prob_outer5_inner4": 0.6154
+    }
+  },
+  "by_classification": {
+    "Cryptic": {
+      "n": 29,
+      "mean_prob": 0.2987,
+      "pos_rate": 1.0,
+      "accuracy": 0.1034
+    },
+    "Dominant": {
+      "n": 12,
+      "mean_prob": 0.3623,
+      "pos_rate": 1.0,
+      "accuracy": 0.1667
+    },
+    "Negative": {
+      "n": 26,
+      "mean_prob": 0.267,
+      "pos_rate": 0.0,
+      "accuracy": 0.8846
+    },
+    "Subdominant": {
+      "n": 6,
+      "mean_prob": 0.3483,
+      "pos_rate": 1.0,
+      "accuracy": 0.0
+    }
+  }
+}
