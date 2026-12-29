@@ -1,0 +1,627 @@
+WARNING: Data file not found: /home/hilarius/projects/thesis2026/data/processed/df_all_flank5_rmdup_updated_h6_pepcut1.csv
+[OK] Config validated: 5-fold CV + 1 held-out = 6 buckets
+     Allele:        hla0201 (legacy)
+     Project root:  /home/hilarius/projects/thesis2026
+     Data dir:      /home/hilarius/projects/thesis2026/data/processed
+     Embedding dir: /home/hilarius/projects/thesis2026/data/processed/embeddings
+     Log dir:       /home/hilarius/projects/thesis2026/logs
+     Model dir:     /home/hilarius/projects/thesis2026/models
+     Models:        lr_elasticnet, lr_l2, rf, xgb
+     Feature sets:  atchley, atchley_esmc300m_win_padtoken, atchley_esmc6b_win_padtoken, atchley_esmif_eos_bos_repeat, blosum45, blosum45_esmc300m_win_padtoken, blosum45_esmc6b_win_padtoken, blosum45_esmif_eos_bos_repeat, blosum50, blosum50_core, blosum50_esmc300m_win_padtoken, blosum50_esmc6b_win_padtoken, blosum50_esmif_eos_bos_repeat, blosum50_flank, blosum62, blosum62_esmc300m_win_padtoken, blosum62_esmc6b_win_padtoken, blosum62_esmif_eos_bos_repeat, blosum80, blosum80_esmc300m_win_padtoken, blosum80_esmc6b_win_padtoken, blosum80_esmif_eos_bos_repeat, blosum90, blosum90_esmc300m_win_padtoken, blosum90_esmc6b_win_padtoken, blosum90_esmif_eos_bos_repeat, compositional, compositional_esmc300m_win_padtoken, compositional_esmc6b_win_padtoken, compositional_esmif_eos_bos_repeat, emb_esmc300m_win_impute_bos_eos, emb_esmc300m_win_impute_boundary, emb_esmc300m_win_padtoken, emb_esmc300m_win_padtoken_d21_first, emb_esmc300m_win_padtoken_d21_var, emb_esmc300m_win_zeropad, emb_esmc6b_ffnnfused_all, emb_esmc6b_ffnnfused_atchley, emb_esmc6b_ffnnfused_b50, emb_esmc6b_ffnnfused_b62, emb_esmc6b_ffnnfused_b80, emb_esmc6b_ffnnfused_hc, emb_esmc6b_ffnnfused_kidera, emb_esmc6b_ffnnfused_sparse, emb_esmc6b_win_padtoken, emb_esmc_win_impute_bos_eos, emb_esmc_win_impute_boundary, emb_esmc_win_padtoken, emb_esmc_win_zeropad, emb_esmif_boundary, emb_esmif_eos_bos_repeat, emb_esmif_pad, emb_esmif_win, emb_mpnn_v48002_boundary, emb_mpnn_v48002_zeropad, emb_mpnn_v48010_boundary, emb_mpnn_v48010_zeropad, emb_mpnn_v48020_boundary, emb_mpnn_v48020_zeropad, emb_mpnn_v48030_boundary, emb_mpnn_v48030_zeropad, esmc, esmif, handcrafted, handcrafted_atchley, handcrafted_atchley_esmc300m_win_padtoken, handcrafted_atchley_esmc6b_win_padtoken, handcrafted_atchley_esmif_eos_bos_repeat, handcrafted_blosum45, handcrafted_blosum45_esmc300m_win_padtoken, handcrafted_blosum45_esmc6b_win_padtoken, handcrafted_blosum45_esmif_eos_bos_repeat, handcrafted_blosum50, handcrafted_blosum50_esmc, handcrafted_blosum50_esmc300m_win_padtoken, handcrafted_blosum50_esmc6b_win_padtoken, handcrafted_blosum50_esmif, handcrafted_blosum50_esmif_eos_bos_repeat, handcrafted_blosum50_esmif_win, handcrafted_blosum62, handcrafted_blosum62_esmc300m_win_padtoken, handcrafted_blosum62_esmc6b_win_padtoken, handcrafted_blosum62_esmif_eos_bos_repeat, handcrafted_blosum80, handcrafted_blosum80_esmc300m_win_padtoken, handcrafted_blosum80_esmc6b_win_padtoken, handcrafted_blosum80_esmif_eos_bos_repeat, handcrafted_blosum90, handcrafted_blosum90_esmc300m_win_padtoken, handcrafted_blosum90_esmc6b_win_padtoken, handcrafted_blosum90_esmif_eos_bos_repeat, handcrafted_compositional, handcrafted_compositional_esmc300m_win_padtoken, handcrafted_compositional_esmc6b_win_padtoken, handcrafted_compositional_esmif_eos_bos_repeat, handcrafted_esmc, handcrafted_esmc300m_win_padtoken, handcrafted_esmif, handcrafted_esmif_eos_bos_repeat, handcrafted_esmif_win, handcrafted_kidera, handcrafted_kidera_esmc300m_win_padtoken, handcrafted_kidera_esmc6b_win_padtoken, handcrafted_kidera_esmif_eos_bos_repeat, handcrafted_sparse, handcrafted_sparse_esmc, handcrafted_sparse_esmc300m_win_padtoken, handcrafted_sparse_esmc6b_win_padtoken, handcrafted_sparse_esmc_esmif, handcrafted_sparse_esmc_win_impute_bos_eos, handcrafted_sparse_esmc_win_impute_boundary, handcrafted_sparse_esmc_win_padtoken, handcrafted_sparse_esmc_win_zeropad, handcrafted_sparse_esmif, handcrafted_sparse_esmif_boundary, handcrafted_sparse_esmif_eos_bos_repeat, handcrafted_sparse_esmif_pad, handcrafted_sparse_esmif_win, kidera, kidera_esmc300m_win_padtoken, kidera_esmc6b_win_padtoken, kidera_esmif_eos_bos_repeat, sparse, sparse_esmc300m_win_padtoken, sparse_esmc6b_win_padtoken, sparse_esmif_eos_bos_repeat
+     Components:    atchley, blosum45, blosum50, blosum50_core, blosum50_flank, blosum62, blosum80, blosum90, compositional, esmc, esmc300m_win_impute_bos_eos, esmc300m_win_impute_boundary, esmc300m_win_padtoken, esmc300m_win_padtoken_d21_first, esmc300m_win_padtoken_d21_var, esmc300m_win_zeropad, esmc6b_ffnnfused_all, esmc6b_ffnnfused_atchley, esmc6b_ffnnfused_b50, esmc6b_ffnnfused_b62, esmc6b_ffnnfused_b80, esmc6b_ffnnfused_hc, esmc6b_ffnnfused_kidera, esmc6b_ffnnfused_sparse, esmc6b_win_padtoken, esmc_win_impute_bos_eos, esmc_win_impute_boundary, esmc_win_padtoken, esmc_win_zeropad, esmif, esmif_boundary, esmif_eos_bos_repeat, esmif_pad, esmif_win, handcrafted, kidera, mpnn_v48002_boundary, mpnn_v48002_zeropad, mpnn_v48010_boundary, mpnn_v48010_zeropad, mpnn_v48020_boundary, mpnn_v48020_zeropad, mpnn_v48030_boundary, mpnn_v48030_zeropad, sparse
+  Class weights: auto (XGB scale_pos_weight = neg/pos per fold; LR/RF class_weight='balanced'; no resampling)
+================================================================================
+  04_MODELLING -- XGBOOST + BLOSUM50 PEPTIDE CORE ONLY
+================================================================================
+  Timestamp:       2026-12-29 21:18:22
+  Model key:       xgb
+  Model class:     xgboost.XGBClassifier
+  Feature set:     blosum50_core (BLOSUM50 peptide core only)
+  PCA mode:        flat
+  Pool:            -
+  Components:      ['blosum50_core']
+  Data path:       data/processed/df_all_with_folds_flank5_rmdup_updated_h6_pepcut1.csv  (CLI override)
+  Log path:        runs/blosum_ablation/h6/logs/flat/04_modelling_xgb_blosum50_core_flat_log_20261229_211822.txt
+  CV folds (k):    5
+  Held-out bucket: 5
+  Random state:    42
+  Needs scaling:   False
+
+  Model hyperparameters:
+    n_estimators              1000
+    max_depth                 6
+    learning_rate             0.1
+    subsample                 1.0
+    colsample_bytree          1.0
+    min_child_weight          1
+    reg_lambda                1.0
+    reg_alpha                 0.0
+    gamma                     0.0
+    eval_metric               logloss
+    n_jobs                    -1
+    verbosity                 0
+    random_state              42
+================================================================================
+
+Loading split data: data/processed/df_all_with_folds_flank5_rmdup_updated_h6_pepcut1.csv
+  Shape: 45278 rows x 95 columns
+  [OK] Fold column validated: [np.int64(0), np.int64(1), np.int64(2), np.int64(3), np.int64(4), np.int64(5)]
+
+================================================================================
+LOADING FEATURE COMPONENTS
+================================================================================
+
+  Loading CSV component: BLOSUM50 peptide core only (P1-P9)
+    Loading: df_blosum50_flank5_rmdup_core.csv
+    Shape: 45278 rows x 191 columns
+    [OK] Alignment verified
+    New columns: 189
+
+  Merged 189 new columns → 45278 rows x 286 columns
+  Excluded 2 non-numeric feature column(s)
+  Excluded 56 structural column(s) ('handcrafted' component not selected)
+
+================================================================================
+COMPONENT SUMMARY
+================================================================================
+
+  CSV components (1):
+    [blosum50_core] BLOSUM50 peptide core only (P1-P9)
+      Source: /home/hilarius/projects/thesis2026/data/processed/df_blosum50_flank5_rmdup_core.csv
+      New columns added: 189
+  Total CSV features: 189
+    Structural: 0
+    AA-encoded: 189
+
+  Estimated total features: ~189
+    CSV:        189
+    Embeddings: 0 (after PCA)
+
+================================================================================
+PIPELINE READY: ~189 features, 5 folds, XGBoost
+================================================================================
+
+================================================================================
+NESTED CROSS-VALIDATION
+  Outer iterations: 6 (rotate validation bucket)
+  Inner folds:      5 (per outer iteration)
+  Total models:     30
+================================================================================
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 0/5 (validation bucket = 0)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 1) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30184 samples (pos=14044, neg=16140, ratio=1.149)
+    Test:    7547 samples (pos=3578, neg=3969, ratio=1.109)
+    Features: 189
+    scale_pos_weight (auto) = 1.1492 (neg=16140, pos=14044)
+    Training XGBoost ...
+    Training time: 7.9s
+    Inner fold 1 AUC: 0.7335 (8.4s)
+
+  ── Inner fold 2/5 (test bucket = 2) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14095, neg=16090, ratio=1.142)
+    Test:    7546 samples (pos=3527, neg=4019, ratio=1.139)
+    Features: 189
+    scale_pos_weight (auto) = 1.1415 (neg=16090, pos=14095)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 2 AUC: 0.7348 (7.8s)
+
+  ── Inner fold 3/5 (test bucket = 3) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14107, neg=16078, ratio=1.140)
+    Test:    7546 samples (pos=3515, neg=4031, ratio=1.147)
+    Features: 189
+    scale_pos_weight (auto) = 1.1397 (neg=16078, pos=14107)
+    Training XGBoost ...
+    Training time: 7.8s
+    Inner fold 3 AUC: 0.7411 (8.1s)
+
+  ── Inner fold 4/5 (test bucket = 4) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14121, neg=16064, ratio=1.138)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1376 (neg=16064, pos=14121)
+    Training XGBoost ...
+    Training time: 7.7s
+    Inner fold 4 AUC: 0.7409 (8.0s)
+
+  ── Inner fold 5/5 (test bucket = 5) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14121, neg=16064, ratio=1.138)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1376 (neg=16064, pos=14121)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 5 AUC: 0.7363 (7.7s)
+
+  Averaging 5 inner models on validation bucket 0...
+  Outer fold 0 validation (n=7547, pos=3505, neg=4042):
+    AUC-ROC: 0.7488  |  AUC-PR: 0.7048  |  Acc: 0.6880  |  F1: 0.6613  |  MCC: 0.3721
+    Sens: 0.6559  |  Spec: 0.7157  |  PPV: 0.6668  |  NPV: 0.7058
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 1/5 (validation bucket = 1)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 0) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30184 samples (pos=14044, neg=16140, ratio=1.149)
+    Test:    7547 samples (pos=3505, neg=4042, ratio=1.153)
+    Features: 189
+    scale_pos_weight (auto) = 1.1492 (neg=16140, pos=14044)
+    Training XGBoost ...
+    Training time: 7.1s
+    Inner fold 0 AUC: 0.7337 (7.4s)
+
+  ── Inner fold 2/5 (test bucket = 2) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14022, neg=16163, ratio=1.153)
+    Test:    7546 samples (pos=3527, neg=4019, ratio=1.139)
+    Features: 189
+    scale_pos_weight (auto) = 1.1527 (neg=16163, pos=14022)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 2 AUC: 0.7336 (7.5s)
+
+  ── Inner fold 3/5 (test bucket = 3) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14034, neg=16151, ratio=1.151)
+    Test:    7546 samples (pos=3515, neg=4031, ratio=1.147)
+    Features: 189
+    scale_pos_weight (auto) = 1.1508 (neg=16151, pos=14034)
+    Training XGBoost ...
+    Training time: 7.6s
+    Inner fold 3 AUC: 0.7437 (7.9s)
+
+  ── Inner fold 4/5 (test bucket = 4) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14048, neg=16137, ratio=1.149)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1487 (neg=16137, pos=14048)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 4 AUC: 0.7371 (7.6s)
+
+  ── Inner fold 5/5 (test bucket = 5) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14048, neg=16137, ratio=1.149)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1487 (neg=16137, pos=14048)
+    Training XGBoost ...
+    Training time: 7.5s
+    Inner fold 5 AUC: 0.7395 (7.9s)
+
+  Averaging 5 inner models on validation bucket 1...
+  Outer fold 1 validation (n=7547, pos=3578, neg=3969):
+    AUC-ROC: 0.7492  |  AUC-PR: 0.7194  |  Acc: 0.6820  |  F1: 0.6629  |  MCC: 0.3620
+    Sens: 0.6596  |  Spec: 0.7022  |  PPV: 0.6663  |  NPV: 0.6959
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 2/5 (validation bucket = 2)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 0) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14095, neg=16090, ratio=1.142)
+    Test:    7547 samples (pos=3505, neg=4042, ratio=1.153)
+    Features: 189
+    scale_pos_weight (auto) = 1.1415 (neg=16090, pos=14095)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 0 AUC: 0.7373 (7.7s)
+
+  ── Inner fold 2/5 (test bucket = 1) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14022, neg=16163, ratio=1.153)
+    Test:    7547 samples (pos=3578, neg=3969, ratio=1.109)
+    Features: 189
+    scale_pos_weight (auto) = 1.1527 (neg=16163, pos=14022)
+    Training XGBoost ...
+    Training time: 7.8s
+    Inner fold 1 AUC: 0.7358 (8.1s)
+
+  ── Inner fold 3/5 (test bucket = 3) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14085, neg=16101, ratio=1.143)
+    Test:    7546 samples (pos=3515, neg=4031, ratio=1.147)
+    Features: 189
+    scale_pos_weight (auto) = 1.1431 (neg=16101, pos=14085)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 3 AUC: 0.7481 (7.6s)
+
+  ── Inner fold 4/5 (test bucket = 4) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14099, neg=16087, ratio=1.141)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1410 (neg=16087, pos=14099)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 4 AUC: 0.7383 (7.5s)
+
+  ── Inner fold 5/5 (test bucket = 5) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14099, neg=16087, ratio=1.141)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1410 (neg=16087, pos=14099)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 5 AUC: 0.7334 (7.6s)
+
+  Averaging 5 inner models on validation bucket 2...
+  Outer fold 2 validation (n=7546, pos=3527, neg=4019):
+    AUC-ROC: 0.7482  |  AUC-PR: 0.7192  |  Acc: 0.6822  |  F1: 0.6595  |  MCC: 0.3616
+    Sens: 0.6583  |  Spec: 0.7032  |  PPV: 0.6606  |  NPV: 0.7011
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 3/5 (validation bucket = 3)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 0) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14107, neg=16078, ratio=1.140)
+    Test:    7547 samples (pos=3505, neg=4042, ratio=1.153)
+    Features: 189
+    scale_pos_weight (auto) = 1.1397 (neg=16078, pos=14107)
+    Training XGBoost ...
+    Training time: 7.6s
+    Inner fold 0 AUC: 0.7275 (7.9s)
+
+  ── Inner fold 2/5 (test bucket = 1) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14034, neg=16151, ratio=1.151)
+    Test:    7547 samples (pos=3578, neg=3969, ratio=1.109)
+    Features: 189
+    scale_pos_weight (auto) = 1.1508 (neg=16151, pos=14034)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 1 AUC: 0.7295 (7.7s)
+
+  ── Inner fold 3/5 (test bucket = 2) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14085, neg=16101, ratio=1.143)
+    Test:    7546 samples (pos=3527, neg=4019, ratio=1.139)
+    Features: 189
+    scale_pos_weight (auto) = 1.1431 (neg=16101, pos=14085)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 2 AUC: 0.7330 (7.5s)
+
+  ── Inner fold 4/5 (test bucket = 4) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14111, neg=16075, ratio=1.139)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1392 (neg=16075, pos=14111)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 4 AUC: 0.7423 (7.6s)
+
+  ── Inner fold 5/5 (test bucket = 5) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14111, neg=16075, ratio=1.139)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1392 (neg=16075, pos=14111)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 5 AUC: 0.7334 (7.7s)
+
+  Averaging 5 inner models on validation bucket 3...
+  Outer fold 3 validation (n=7546, pos=3515, neg=4031):
+    AUC-ROC: 0.7595  |  AUC-PR: 0.7225  |  Acc: 0.6986  |  F1: 0.6760  |  MCC: 0.3943
+    Sens: 0.6748  |  Spec: 0.7194  |  PPV: 0.6771  |  NPV: 0.7173
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 4/5 (validation bucket = 4)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 0) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14121, neg=16064, ratio=1.138)
+    Test:    7547 samples (pos=3505, neg=4042, ratio=1.153)
+    Features: 189
+    scale_pos_weight (auto) = 1.1376 (neg=16064, pos=14121)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 0 AUC: 0.7286 (7.5s)
+
+  ── Inner fold 2/5 (test bucket = 1) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14048, neg=16137, ratio=1.149)
+    Test:    7547 samples (pos=3578, neg=3969, ratio=1.109)
+    Features: 189
+    scale_pos_weight (auto) = 1.1487 (neg=16137, pos=14048)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 1 AUC: 0.7333 (7.6s)
+
+  ── Inner fold 3/5 (test bucket = 2) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14099, neg=16087, ratio=1.141)
+    Test:    7546 samples (pos=3527, neg=4019, ratio=1.139)
+    Features: 189
+    scale_pos_weight (auto) = 1.1410 (neg=16087, pos=14099)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 2 AUC: 0.7325 (7.6s)
+
+  ── Inner fold 4/5 (test bucket = 3) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14111, neg=16075, ratio=1.139)
+    Test:    7546 samples (pos=3515, neg=4031, ratio=1.147)
+    Features: 189
+    scale_pos_weight (auto) = 1.1392 (neg=16075, pos=14111)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 3 AUC: 0.7398 (7.5s)
+
+  ── Inner fold 5/5 (test bucket = 5) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14125, neg=16061, ratio=1.137)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1371 (neg=16061, pos=14125)
+    Training XGBoost ...
+    Training time: 7.5s
+    Inner fold 5 AUC: 0.7359 (7.9s)
+
+  Averaging 5 inner models on validation bucket 4...
+  Outer fold 4 validation (n=7546, pos=3501, neg=4045):
+    AUC-ROC: 0.7570  |  AUC-PR: 0.7144  |  Acc: 0.6883  |  F1: 0.6649  |  MCC: 0.3736
+    Sens: 0.6664  |  Spec: 0.7073  |  PPV: 0.6633  |  NPV: 0.7101
+
+════════════════════════════════════════════════════════════════════════════════
+  OUTER FOLD 5/5 (validation bucket = 5)
+════════════════════════════════════════════════════════════════════════════════
+
+  ── Inner fold 1/5 (test bucket = 0) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14121, neg=16064, ratio=1.138)
+    Test:    7547 samples (pos=3505, neg=4042, ratio=1.153)
+    Features: 189
+    scale_pos_weight (auto) = 1.1376 (neg=16064, pos=14121)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 0 AUC: 0.7386 (7.7s)
+
+  ── Inner fold 2/5 (test bucket = 1) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30185 samples (pos=14048, neg=16137, ratio=1.149)
+    Test:    7547 samples (pos=3578, neg=3969, ratio=1.109)
+    Features: 189
+    scale_pos_weight (auto) = 1.1487 (neg=16137, pos=14048)
+    Training XGBoost ...
+    Training time: 7.2s
+    Inner fold 1 AUC: 0.7372 (7.5s)
+
+  ── Inner fold 3/5 (test bucket = 2) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14099, neg=16087, ratio=1.141)
+    Test:    7546 samples (pos=3527, neg=4019, ratio=1.139)
+    Features: 189
+    scale_pos_weight (auto) = 1.1410 (neg=16087, pos=14099)
+    Training XGBoost ...
+    Training time: 7.5s
+    Inner fold 2 AUC: 0.7296 (7.7s)
+
+  ── Inner fold 4/5 (test bucket = 3) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14111, neg=16075, ratio=1.139)
+    Test:    7546 samples (pos=3515, neg=4031, ratio=1.147)
+    Features: 189
+    scale_pos_weight (auto) = 1.1392 (neg=16075, pos=14111)
+    Training XGBoost ...
+    Training time: 7.3s
+    Inner fold 3 AUC: 0.7411 (7.6s)
+
+  ── Inner fold 5/5 (test bucket = 4) ──
+    CSV features: 189 columns (imputation skipped — NaN passed natively)
+    CSV features: 189 columns
+Embedding components loaded: dict_keys([])
+    Total features after concatenation: 189
+    Train:  30186 samples (pos=14125, neg=16061, ratio=1.137)
+    Test:    7546 samples (pos=3501, neg=4045, ratio=1.155)
+    Features: 189
+    scale_pos_weight (auto) = 1.1371 (neg=16061, pos=14125)
+    Training XGBoost ...
+    Training time: 7.4s
+    Inner fold 4 AUC: 0.7433 (7.8s)
+
+  Averaging 5 inner models on validation bucket 5...
+  Outer fold 5 validation (n=7546, pos=3501, neg=4045):
+    AUC-ROC: 0.7516  |  AUC-PR: 0.7088  |  Acc: 0.6871  |  F1: 0.6640  |  MCC: 0.3713
+    Sens: 0.6664  |  Spec: 0.7051  |  PPV: 0.6617  |  NPV: 0.7095
+
+================================================================================
+NESTED CV RESULTS (mean ± std across 6 outer iterations)
+================================================================================
+
+================================================================================
+CROSS-VALIDATION SUMMARY (mean +/- std)
+================================================================================
+  auc_roc         0.7524 +/- 0.0043    [0.7488  0.7492  0.7482  0.7595  0.7570  0.7516]
+  auc_pr          0.7148 +/- 0.0062    [0.7048  0.7194  0.7192  0.7225  0.7144  0.7088]
+  accuracy        0.6877 +/- 0.0055    [0.6880  0.6820  0.6822  0.6986  0.6883  0.6871]
+  f1              0.6648 +/- 0.0053    [0.6613  0.6629  0.6595  0.6760  0.6649  0.6640]
+  mcc             0.3725 +/- 0.0109    [0.3721  0.3620  0.3616  0.3943  0.3736  0.3713]
+  sensitivity     0.6636 +/- 0.0064    [0.6559  0.6596  0.6583  0.6748  0.6664  0.6664]
+  specificity     0.7088 +/- 0.0065    [0.7157  0.7022  0.7032  0.7194  0.7073  0.7051]
+  ppv             0.6660 +/- 0.0055    [0.6668  0.6663  0.6606  0.6771  0.6633  0.6617]
+  npv             0.7066 +/- 0.0068    [0.7058  0.6959  0.7011  0.7173  0.7101  0.7095]
+
+================================================================================
+PER-OUTER-FOLD VALIDATION METRICS
+================================================================================
+  Outer   auc_roc      auc_pr       accuracy     f1           mcc          sensitivity  specificity  ppv          npv          
+  -----------------------------------------------------------------------------------------------------------------------------
+  0       0.7488       0.7048       0.6880       0.6613       0.3721       0.6559       0.7157       0.6668       0.7058       
+  1       0.7492       0.7194       0.6820       0.6629       0.3620       0.6596       0.7022       0.6663       0.6959       
+  2       0.7482       0.7192       0.6822       0.6595       0.3616       0.6583       0.7032       0.6606       0.7011       
+  3       0.7595       0.7225       0.6986       0.6760       0.3943       0.6748       0.7194       0.6771       0.7173       
+  4       0.7570       0.7144       0.6883       0.6649       0.3736       0.6664       0.7073       0.6633       0.7101       
+  5       0.7516       0.7088       0.6871       0.6640       0.3713       0.6664       0.7051       0.6617       0.7095       
+  -----------------------------------------------------------------------------------------------------------------------------
+  mean    0.7524       0.7148       0.6877       0.6648       0.3725       0.6636       0.7088       0.6660       0.7066       
+  std     0.0043       0.0062       0.0055       0.0053       0.0109       0.0064       0.0065       0.0055       0.0068       
+
+================================================================================
+AVERAGED FEATURE IMPORTANCE ACROSS ALL 30 INNER MODELS
+================================================================================
+  Rank   Feature                                           Mean Imp          Std
+  -----------------------------------------------------------------------------
+  1      P2_T                                              0.016533     0.005808
+  2      P9_P                                              0.015956     0.004135
+  3      P2_I                                              0.014939     0.003927
+  4      P5_R                                              0.013035     0.001296
+  5      P9_C                                              0.010646     0.002795
+  6      P9_L                                              0.010314     0.001010
+  7      P9_Q                                              0.010305     0.002760
+  8      P2_P                                              0.009338     0.006338
+  9      P6_Y                                              0.009192     0.001080
+  10     P9_F                                              0.008966     0.002260
+  11     P5_P                                              0.008945     0.000661
+  12     P9_M                                              0.008632     0.002600
+  13     P3_P                                              0.008575     0.000843
+  14     P6_M                                              0.008089     0.000790
+  15     P9_W                                              0.007910     0.001478
+  16     P3_M                                              0.007643     0.000789
+  17     P2_M                                              0.007559     0.001237
+  18     P7_V                                              0.007203     0.000834
+  19     P7_D                                              0.007120     0.000433
+  20     P6_H                                              0.007048     0.000373
+  21     P6_P                                              0.006981     0.000380
+  22     P3_F                                              0.006894     0.000529
+  23     P3_S                                              0.006876     0.000597
+  24     P7_Y                                              0.006854     0.000930
+  25     P8_N                                              0.006654     0.000904
+  26     P6_T                                              0.006557     0.001110
+  27     P6_R                                              0.006382     0.000599
+  28     P8_K                                              0.006370     0.000460
+  29     P8_R                                              0.006348     0.000729
+  30     P6_K                                              0.006339     0.000321
+
+Results saved: runs/blosum_ablation/h6/models/flat/cv_results_xgb_blosum50_core_flat_20261229_211822.json
+Feature names saved: runs/blosum_ablation/h6/models/flat/xgb_blosum50_core_flat_feature_names.json
+
+================================================================================
+RUN SUMMARY (NESTED CV)
+================================================================================
+  Total runtime:      235.0s (3.9 min)
+  Nested CV time:     233.8s (3.9 min)
+  Model:              XGBoost (xgb)
+  Feature set:        BLOSUM50 peptide core only (blosum50_core)
+  Components:         ['blosum50_core']
+  Scaling:            no
+  Features (final):   189
+    CSV features:     189
+  Outer iterations:   6
+  Inner folds:        5
+  Total models:       30
+  Val AUC-ROC:        0.7524 ± 0.0043
+  Val MCC:            0.3725 ± 0.0109
+  Models dir:         runs/blosum_ablation/h6/models/flat/
+  Results file:       runs/blosum_ablation/h6/models/flat/cv_results_xgb_blosum50_core_flat_20261229_211822.json
+  Feature names:      runs/blosum_ablation/h6/models/flat/xgb_blosum50_core_flat_feature_names.json
+  Log file:           runs/blosum_ablation/h6/logs/flat/04_modelling_xgb_blosum50_core_flat_log_20261229_211822.txt
+  Completed:          2026-12-29 21:22:17
+================================================================================
