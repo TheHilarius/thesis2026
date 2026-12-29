@@ -6,7 +6,7 @@ presentation style: locate the optimum dim count against the raw ceiling.
 One figure per embedding (runs/ev_matched_topXvariance_sweep/plots/):
     variance_sweep_optimum_<emb_key>.png
 Ladder of 10 topX-variance arms (family color, width .8) + the raw full
-window embedding bar appended at the end (darkened family color, hatched,
+window embedding bar appended at the end (family color, hatched,
 black edge — styled like pca_sweep_auc_full_nobaselines_withfull.png).
 Ticks: "<X> (<EV>%)" and "<29D> (Raw ESM-C/Raw ESM-IF)". Y starts at 0.
 
@@ -66,7 +66,7 @@ _p15 = _load("p15", SRC_DIR / "15_padmode_significance.py")
 _d21 = _load("d21", SRC_DIR / "21_dim21_delong.py")
 _ps = _load("ps", SRC_DIR / "pca_sweep_AUC_delong_comparison.py")
 load_oof = _d21.load_oof
-draw_bracket, _shade, stars = _ps.draw_bracket, _ps._shade, _ps.stars
+draw_bracket, stars = _ps.draw_bracket, _ps.stars
 check_overlaps = _ps._check_label_overlaps
 
 
@@ -177,17 +177,17 @@ def main():
         for i, a in enumerate(arms):
             ax.bar(i, a[2], yerr=a[3], width=w, color=color, alpha=0.85,
                    capsize=3, edgecolor="white", lw=0.5, zorder=3)
-        ax.bar(ref_i, raw_mean, yerr=raw_std, width=w, color=_shade(color),
+        ax.bar(ref_i, raw_mean, yerr=raw_std, width=w, color=color,
                alpha=0.95, capsize=3, edgecolor="black", lw=0.8,
                hatch="//", zorder=3)
 
         # value labels (withfull white-bbox style)
         for i, a in enumerate(arms):
             ax.text(i, a[2] + a[3] + 0.015, f"{a[2]:.4f}",
-                    ha="center", va="bottom", fontsize=8, zorder=5,
+                    ha="center", va="bottom", fontsize=9, zorder=5,
                     bbox=dict(fc="white", ec="none", alpha=0.75, pad=0.8))
         ax.text(ref_i, raw_mean + raw_std + 0.015, f"{raw_mean:.4f}",
-                ha="center", va="bottom", fontsize=8, zorder=5,
+                ha="center", va="bottom", fontsize=9, zorder=5,
                 bbox=dict(fc="white", ec="none", alpha=0.75, pad=0.8))
 
         # ── brackets: significant rungs -> raw anchor, stacked nearest-first
@@ -200,7 +200,7 @@ def main():
         for lvl, (i, a) in enumerate(sig):
             y = base + lvl * step
             draw_bracket(ax, float(i), ref_i - gap, y,
-                         stars_by_ev[a[0]], h, fontsize=7)
+                         stars_by_ev[a[0]], h, fontsize=8)
         n_levels = max(len(sig), 1)
         y_top = max(1.0, base + (n_levels - 1) * step + 0.5 * step + 0.045)
 
@@ -210,14 +210,14 @@ def main():
         ax.set_xticklabels(
             [f"{a[1]} ({a[0]}%)" for a in arms]
             + [raw_label],
-            fontsize=8, rotation=35, ha="right", rotation_mode="anchor")
+            fontsize=10, rotation=35, ha="right", rotation_mode="anchor")
         ax.set_xlabel("raw dims selected by cumulative variance (EV threshold)")
-        ax.set_ylabel("CV-AUC")
+        ax.set_ylabel("CV-AUC", fontsize=12)
         ax.grid(axis="y", alpha=0.3)
-        title = ("ESM-C-300M padtoken" if key.startswith("esmc")
-                 else "ESM-IF (eos/bos-repeat)")
-        ax.set_title(f"{title} — variance-dim sweep vs raw ceiling",
-                     fontsize=11, pad=6)
+        model = "ESM-C-300M" if key.startswith("esmc") else "ESM-IF"
+        ax.set_title(
+            f"XGBoost performance across variance thresholds for {model}",
+            fontsize=16, pad=6)
         fig.tight_layout()
         check_overlaps(fig, tag=f"variance_sweep_optimum_{key}")
         png = plot_dir / f"variance_sweep_optimum_{key}.png"
@@ -239,9 +239,10 @@ def main():
     print("Variance-dim sweep: X = fewest raw embedding dims whose "
           "cumulative across-position variance first reaches each EV "
           "threshold (30-90%); features = 29*X (all positions kept, no "
-          "rotation). The hatched dark bar is the raw window embedding "
-          "without reduction (29*D features = 100% EV, the ceiling arm; "
-          "all ESM-IF arms run on eos/bos-repeat). Bars: nested-CV outer "
+          "rotation). The hatched bar (family colour) is the raw window "
+          "embedding without reduction (29*D features = 100% EV, the "
+          "ceiling arm; all ESM-IF arms run on eos/bos-repeat). Bars: "
+          "nested-CV outer "
           "mean +/- "
           "std, XGB on 46,617 windows. Brackets: paired DeLong on pooled "
           "OOF of each rung vs the raw arm, Holm-adjusted over the "
