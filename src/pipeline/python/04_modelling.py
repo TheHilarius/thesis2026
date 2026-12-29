@@ -324,6 +324,7 @@ def load_all_components(df_split, feat_cfg, pca_mode="flat",
     # only used when an AA-encoding component is selected.
     AA_ENCODING_COMPONENTS = {
         "sparse", "blosum45", "blosum50", "blosum62", "blosum80", "blosum90",
+        "blosum50_core", "blosum50_flank",
         "kidera", "atchley", "compositional"
     }
     csv_feature_cols = []

@@ -740,6 +740,16 @@ FEATURE_COMPONENTS = {
         "type": "csv",
         "csv_path": BLOSUM50_DATA_PATH,
     },
+    "blosum50_core": {
+        "display_name": "BLOSUM50 peptide core only (P1-P9)",
+        "type": "csv",
+        "csv_path": DATA_DIR / "df_blosum50_flank5_rmdup_core.csv",
+    },
+    "blosum50_flank": {
+        "display_name": "BLOSUM50 flanks only (N1-N5, C1-C5)",
+        "type": "csv",
+        "csv_path": DATA_DIR / "df_blosum50_flank5_rmdup_flank.csv",
+    },
     "blosum62": {
         "display_name": "BLOSUM62 AA encoding",
         "type": "csv",
@@ -949,6 +959,14 @@ FEATURE_SETS = {
     "blosum50": {
         "display_name": "BLOSUM50 AA only",
         "components": ["blosum50"],
+    },
+    "blosum50_core": {
+        "display_name": "BLOSUM50 peptide core only",
+        "components": ["blosum50_core"],
+    },
+    "blosum50_flank": {
+        "display_name": "BLOSUM50 flanks only",
+        "components": ["blosum50_flank"],
     },
     "blosum62": {
         "display_name": "BLOSUM62 AA only",
