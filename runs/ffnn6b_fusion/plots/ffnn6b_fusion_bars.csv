@@ -1,0 +1,10 @@
+bar,in_dim,pooled_auc,outer_std,source_file
+"FFNN 6B alone (reference)",48640,0.735431,0.004813,cv_results_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_20261209_151517.json
+"BLOSUM50",49039,0.738216,0.005843,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_b50_ffnn_20261210_134934.json
+"BLOSUM62",49039,0.738488,0.005203,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_b62_ffnn_20261210_135022.json
+"BLOSUM80",49039,0.738024,0.004868,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_b80_ffnn_20261210_135015.json
+"one-hot",49039,0.737746,0.005072,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_sparse_ffnn_20261210_145019.json
+"Kidera",48830,0.735907,0.005318,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_kidera_ffnn_20261210_145241.json
+"Atchley",48735,0.734292,0.005444,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_atchley_ffnn_20261210_150140.json
+"structural",48694,0.733914,0.005830,cv_results_ffnn_simple_w512_emb_esmc6b_ffnnfused_hc_ffnn_20261210_150222.json
+"XGB BLOSUM50 (context anchor)",399,0.768792,0.007139,cv_results_xgb_blosum50_flat_20261114_004521.json

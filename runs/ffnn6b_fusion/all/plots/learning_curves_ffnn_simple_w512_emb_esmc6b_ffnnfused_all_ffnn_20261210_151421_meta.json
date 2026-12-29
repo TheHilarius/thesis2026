@@ -1,0 +1,29 @@
+{
+  "title": "Simple FFNN (1x hidden, ReLU) + ESM-C-6B + all enc + structural (fused) (ffnn_simple w=512, emb_esmc6b_ffnnfused_all)",
+  "buckets": {
+    "0": {
+      "n": 7547,
+      "pos_pct": 46.4
+    },
+    "1": {
+      "n": 7547,
+      "pos_pct": 47.4
+    },
+    "2": {
+      "n": 7546,
+      "pos_pct": 46.7
+    },
+    "3": {
+      "n": 7546,
+      "pos_pct": 46.6
+    },
+    "4": {
+      "n": 7546,
+      "pos_pct": 46.4
+    },
+    "5": {
+      "n": 7546,
+      "pos_pct": 46.4
+    }
+  }
+}
