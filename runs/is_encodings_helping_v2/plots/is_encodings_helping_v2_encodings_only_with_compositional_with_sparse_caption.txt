@@ -1,0 +1,1 @@
+BLOSUM50 vs BLOSUM80: delta=+0.0005, adjusted p=0.47 (ns). BLOSUM80 vs BLOSUM62: adjusted p=0.057 (ns). AA composition vs BLOSUM50: p<0.001 (compositional family). Full pairwise tests: is_encodings_helping_v2_delong_stats.tsv.
