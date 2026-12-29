@@ -278,14 +278,17 @@ def _check_label_overlaps(fig, tag=""):
 
 
 # ── figure (padmode_choice style: plot_padmode_data_compare.py) ─────────
-def _padmode_bars(ax, xs, values, errors, colors, width=0.62):
+def _padmode_bars(ax, xs, values, errors, colors, width=0.62,
+                  label_fontsize=8):
     ax.bar(xs, values, yerr=errors, color=colors, width=width,
            edgecolor="black", linewidth=0.5, capsize=3)
     for x, v in zip(xs, values):
-        ax.text(x, v + 0.005, f"{v:.3f}", ha="center", va="bottom", fontsize=8)
+        ax.text(x, v + 0.005, f"{v:.3f}", ha="center", va="bottom",
+                fontsize=label_fontsize)
 
 
-def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
+def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False,
+                      fallback_fontsize=6.5):
     """pairs: [(x_a, x_b, p, p_adj), ...]. Widest span on top; text shows
     raw p + Holm p_adj, stars from p_adj (or stars-only for dense strips,
     per plot_padmode_data_compare 'baselines' layout — full p's live in the
@@ -299,7 +302,7 @@ def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
     step = (min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
             if max_lvl > 1 else max(values) * 0.085)
     if step < max(values) * 0.05:
-        fontsize = 6.5
+        fontsize = fallback_fontsize
     for lvl, (xa, xb, p, p_adj) in enumerate(pairs):
         y_br = y0 + lvl * step
         ax.plot([xa, xa, xb, xb], [y_br * 0.985, y_br, y_br, y_br * 0.985],
@@ -311,19 +314,22 @@ def _padmode_brackets(ax, pairs, values, fontsize=7.5, stars_only=False):
 
 
 
-def _finish_padmode(fig, ax, title, out_png, legend_entries, footnote=None):
+def _finish_padmode(fig, ax, title, out_png, legend_entries, footnote=None,
+                    ylabel_fontsize=None, title_fontsize=None,
+                    legend_kwargs=None):
     ax.set_ylim(0, 1.0)
-    ax.set_ylabel("CV-AUC")
-    ax.set_title(title)
+    ax.set_ylabel("CV-AUC", fontsize=ylabel_fontsize)
+    ax.set_title(title, fontsize=title_fontsize)
     ax.grid(axis="y", alpha=0.3)
     if footnote:
         fig.text(0.01, 0.01, footnote, ha="left", va="bottom", fontsize=7)
     if len(legend_entries) > 1:
         handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor="black")
                    for _lb, c in legend_entries]
-        ax.legend(handles, [lb for lb, _c in legend_entries],
-                  fontsize=10, loc="center left", bbox_to_anchor=(1.01, 0.5),
+        kw = dict(fontsize=10, loc="center left", bbox_to_anchor=(1.01, 0.5),
                   frameon=False)
+        kw.update(legend_kwargs or {})
+        ax.legend(handles, [lb for lb, _c in legend_entries], **kw)
     fig.tight_layout()
     _check_label_overlaps(fig, tag=out_png.stem)
     fig.savefig(out_png, dpi=200, bbox_inches="tight", facecolor="white")
@@ -382,18 +388,34 @@ def plot_triple(models, famA, famB, famC, emb_comp, emb_label, emb_full,
                       emb_full)])
 
 
-def plot_encodings_only(models, famEnc, out_png, stats_tsv, alpha=ALPHA):
-    """6 encoding bars; BLOSUM50-centred significant contrasts only.
+def plot_encodings_only(models, famEnc, out_png, stats_tsv, alpha=ALPHA,
+                        exclude=(), extra_bars=None, extra_pairs=None,
+                        extra_legend=None, extra_footnote=None,
+                        title="Which AA encoding performs best?",
+                        draw_footnote=True, legend_below=False,
+                        stars_only=False, enc_labels=None,
+                        title_fontsize=None):
+    """AA-encoding bars; BLOSUM50-centred significant contrasts only.
+
+    exclude: encoding keys to drop. extra_bars: [(key, label, auc, std,
+    color)] appended after the encodings. extra_pairs: [(key_a, key_b, p,
+    p_adj)] appended to the brackets. Defaults reproduce the plain plot.
 
     Non-significant comparisons are not bracketed; the BLOSUM50 vs BLOSUM80
     non-result is reported in the footnote instead.
     """
+    exclude = set(exclude)
+    extra_bars = extra_bars or []
+    encs = [e for e in ENCODINGS if e not in exclude and e in models]
     ref = "blosum50"
-    xs = list(range(len(ENCODINGS)))
-    key_to_x = {enc: i for i, enc in enumerate(ENCODINGS)}
-    vals = [models[enc]["auc"] for enc in ENCODINGS]
-    errs = [models[enc]["outer_std"] for enc in ENCODINGS]
-    colors = [C_SOLO] * len(ENCODINGS)
+    xs = list(range(len(encs) + len(extra_bars)))
+    key_to_x = {enc: i for i, enc in enumerate(encs)}
+    key_to_x.update({b[0]: len(encs) + i for i, b in enumerate(extra_bars)})
+    vals = ([models[enc]["auc"] for enc in encs]
+            + [b[2] for b in extra_bars])
+    errs = ([models[enc]["outer_std"] for enc in encs]
+            + [b[3] for b in extra_bars])
+    colors = [C_SOLO] * len(encs) + [b[4] for b in extra_bars]
 
     pairs = []
     for pr in famEnc:
@@ -401,29 +423,54 @@ def plot_encodings_only(models, famEnc, out_png, stats_tsv, alpha=ALPHA):
             continue
         if ref not in {pr["name_a"], pr["name_b"]}:
             continue
+        if pr["name_a"] not in key_to_x or pr["name_b"] not in key_to_x:
+            continue
         xa, xb = sorted((key_to_x[pr["name_a"]], key_to_x[pr["name_b"]]))
         pairs.append((xa, xb, pr["p"], pr["p_adj"]))
+    for ka, kb, p, p_adj in (extra_pairs or []):
+        if ka in key_to_x and kb in key_to_x:
+            xa, xb = sorted((key_to_x[ka], key_to_x[kb]))
+            pairs.append((xa, xb, p, p_adj))
 
-    ns = next(pr for pr in famEnc
-              if {pr["name_a"], pr["name_b"]} == {"blosum50", "blosum80"})
-    borderline = next(pr for pr in famEnc
-                      if {pr["name_a"], pr["name_b"]} == {"blosum62", "blosum80"})
-    footnote = (
-        f"BLOSUM50 vs BLOSUM80: delta={ns['delta']:+.4f}, "
-        f"adjusted p={ns['p_adj']:.2g} (ns). "
-        f"BLOSUM80 vs BLOSUM62: adjusted p={borderline['p_adj']:.2g} (ns). "
-        f"Full pairwise tests: {stats_tsv}."
-    )
+    ns = next((pr for pr in famEnc
+               if {pr["name_a"], pr["name_b"]} == {"blosum50", "blosum80"}),
+              None)
+    borderline = next((pr for pr in famEnc
+                       if {pr["name_a"], pr["name_b"]} == {"blosum62", "blosum80"}),
+                      None)
+    foot = []
+    if ns:
+        foot.append(f"BLOSUM50 vs BLOSUM80: delta={ns['delta']:+.4f}, "
+                    f"adjusted p={ns['p_adj']:.2g} (ns).")
+    if borderline:
+        foot.append(f"BLOSUM80 vs BLOSUM62: adjusted p="
+                    f"{borderline['p_adj']:.2g} (ns).")
+    if extra_footnote:
+        foot.append(extra_footnote)
+    foot.append(f"Full pairwise tests: {stats_tsv}.")
+    footnote = " ".join(foot)
 
     fig, ax = plt.subplots(figsize=(10, 6.2))
     _padmode_bars(ax, xs, vals, errs, colors)
-    _padmode_brackets(ax, pairs, vals)
+    _padmode_brackets(ax, pairs, vals, stars_only=stars_only)
     ax.set_xticks(xs)
-    ax.set_xticklabels([ENC_LABEL[e] for e in ENCODINGS],
+    labels = enc_labels or {}
+    ax.set_xticklabels([labels.get(e, ENC_LABEL[e]) for e in encs]
+                       + [b[1] for b in extra_bars],
                        rotation=30, ha="right", fontsize=9)
-    _finish_padmode(fig, ax,
-                    "Which AA encoding performs best?",
-                    out_png, [("AA encoding", C_SOLO)], footnote=footnote)
+    legend_kwargs = None
+    if legend_below:
+        # get_xaxis_transform: x is in data coords, so centre on the bars
+        mid_x = (xs[0] + xs[-1]) / 2 if xs else 0.5
+        legend_kwargs = dict(loc="upper center", ncol=2,
+                             bbox_to_anchor=(mid_x, -0.15),
+                             bbox_transform=ax.get_xaxis_transform())
+    _finish_padmode(fig, ax, title, out_png,
+                    extra_legend or [("AA encoding", C_SOLO)],
+                    footnote=footnote if draw_footnote else None,
+                    title_fontsize=title_fontsize,
+                    legend_kwargs=legend_kwargs)
+    return footnote
 
 
 def plot_flat(models, famA, out_png, alpha=ALPHA):

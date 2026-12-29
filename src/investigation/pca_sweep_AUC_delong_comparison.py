@@ -17,8 +17,9 @@ Per campaign emits (into <campaign>/plots/), --refs both (default):
     pca_sweep_auc_full_nobaselines.png  same without the baseline lines
     pca_sweep_auc_full_nobaselines_withfull.png
                                         same, plus the raw full-dim
-                                        (flat_raw) arm as a darker hatched
-                                        bar with a vs-best bracket;
+                                        (flat_raw) arm as a hatched bar
+                                        (ladder colour) with a vs-best
+                                        bracket;
                                         display-only (CSVs/verdicts
                                         unchanged)
     pca_sweep_auc_full_withfull_baselines.png
@@ -43,10 +44,10 @@ Per campaign emits (into <campaign>/plots/), --refs both (default):
                                         k1, ev1, k2, ev2, auc1, auc2,
                                         delta, z, p, p_adj
 
-All figures: title "PCA dimension sweep: <campaign>" (runtime: "Compute
-cost by PCA dimensionality: ..."), x = "Number of PCs" with ticks
-"k (EV%)", y = "CV-AUC".  No in-figure captions — thesis figure
-captions live outside the plots.
+All figures: title "XGBoost performance across PCA thresholds:
+<campaign model>" (runtime: "Compute cost by PCA dimensionality: ..."), x =
+"Number of PCs" with ticks "k (EV%)", y = "CV-AUC".  No in-figure
+captions — thesis figure captions live outside the plots.
 
 Reference k (hatched bar / open marker / bold tick / t-test) = best-AUC
 ladder k.  The 90%-EV anchor (esmif 4308 external JSON, esmc300 5883)
@@ -107,6 +108,7 @@ CAMPAIGNS = {
         "mask": "ESM-IF",
         "color": "#4477AA",
         "title": "ESM-IF EOS/BOS-repeat",
+        "fig_title": "XGBoost performance across PCA thresholds for ESM-IF",
         "anchor": 4308,
         "anchor_json": (PROJECT_ROOT / "runs" / "padmode_choice" /
                         "models" / "flat" /
@@ -137,6 +139,7 @@ CAMPAIGNS = {
         "mask": "ESM-C",
         "color": "#EE6677",
         "title": "ESM-C-300M pad-token",
+        "fig_title": "XGBoost performance across PCA thresholds for ESM-C-300M",
         "anchor": 5883,
         "anchor_json": None,  # in-ladder
         "wall_h": {7: 2.584, 29: 2.914, 96: 3.051, 291: 3.351,
@@ -358,7 +361,7 @@ def _tick_label(cfg, k, pending):
 def _finish(fig, ax, title, out_png):
     """Title sits directly above the axes (6 pt pad) — no in-figure caption
     text (thesis captions live outside the plots)."""
-    ax.set_title(title, fontsize=12, pad=6)
+    ax.set_title(title, fontsize=16, pad=6)
     fig.tight_layout()
     _check_label_overlaps(fig, tag=out_png.stem)
     fig.savefig(out_png, dpi=200, bbox_inches="tight", facecolor="white")
@@ -366,19 +369,13 @@ def _finish(fig, ax, title, out_png):
     print(f"  Saved: {out_png}")
 
 
-def _shade(hex_color, f=0.65):
-    """Darken hex_color toward black by factor f (full-dim arm styling)."""
-    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
-    return f"#{int(r * f):02X}{int(g * f):02X}{int(b * f):02X}"
-
-
 def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
              alpha=0.05, min_delta=0.0, special_k=None, ref_bars=None):
     """Pooled AUC ± outer-fold std bars, brackets to the reference ONLY for
     k's significantly different from it (pairs_vs_ref = vs_best family).
     cfg['pending'] k's (results not in yet) get an empty ghost slot.
-    special_k (full-dim arm) gets a darker hatched bar so it reads as a
-    different feature regime, not another ladder point.
+    special_k (full-dim arm) gets the ladder colour + hatch so it reads as
+    a different feature regime, not another ladder point.
     ref_bars (name -> model dict with auc/outer): baseline encodings drawn
     as grey bars right of a dashed divider, after ladder + pending slots
     (display-only, no brackets vs the ladder)."""
@@ -406,7 +403,7 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
 
     for i, k in enumerate(ks):
         if k == special_k:
-            ax.bar(i, pooled[i], yerr=ostd[i], color=_shade(cfg["color"]),
+            ax.bar(i, pooled[i], yerr=ostd[i], color=cfg["color"],
                    alpha=0.95, capsize=3, edgecolor="black", lw=0.8,
                    hatch="//", zorder=3)
         else:
@@ -415,7 +412,7 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
                    zorder=3)
     for i in range(len(ks)):
         ax.text(i, pooled[i] + ostd[i] + 0.015, f"{pooled[i]:.4f}",
-                ha="center", va="bottom", fontsize=8, zorder=5,
+                ha="center", va="bottom", fontsize=9, zorder=5,
                 bbox=dict(fc="white", ec="none", alpha=0.75, pad=0.8))
 
     # pending ghost slots (results still cooking)
@@ -440,7 +437,7 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
                    alpha=0.85, capsize=3, edgecolor="white", lw=0.5,
                    zorder=3)
             ax.text(xi, r["auc"] + rstd + 0.015, f"{r['auc']:.4f}",
-                    ha="center", va="bottom", fontsize=8, zorder=5,
+                    ha="center", va="bottom", fontsize=9, zorder=5,
                     bbox=dict(fc="white", ec="none", alpha=0.75, pad=0.8))
         # feature-family key: ladder/raw = <model> embedding, grey = AA encodings
         from matplotlib.patches import Patch
@@ -450,7 +447,7 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
                      Patch(facecolor="#BBBBBB", alpha=0.85,
                            edgecolor="white", lw=0.5)],
             labels=[cfg["title"], "AA encoding"],
-            loc="upper left", fontsize=9, frameon=True, framealpha=0.9,
+            loc="upper left", fontsize=10, frameon=True, framealpha=0.9,
             edgecolor="0.6")
 
     draw_reference_lines(ax, refs, min_sep=0.06)
@@ -462,7 +459,7 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
             y = base + lvl * step + (0.5 * step if sign > 0 else 0.0)
             draw_bracket(ax, float(ks.index(pr["k1"])),
                          ref_i + sign * gap,
-                         y, _sig_label(pr), h, fontsize=7)
+                         y, _sig_label(pr), h, fontsize=8)
 
     ax.set_ylim(0, y_top)
     ax.set_yticks(np.arange(0, 1.01, 0.2))
@@ -472,15 +469,15 @@ def plot_auc(cfg, models, refs, pairs_vs_ref, out_png, ref_k,
     ax.set_xticklabels(
         [_tick_label(cfg, k, set(pending)) for k in tick_ks]
         + (list(ref_bars) if ref_bars else []),
-        fontsize=7.5, rotation=35, ha="right", rotation_mode="anchor")
+        fontsize=10, rotation=35, ha="right", rotation_mode="anchor")
     for lab, k in zip(ax.get_xticklabels(), tick_ks):
         if k in pending:
             lab.set_color("0.5")
     ax.set_xlabel("Number of PCs")
-    ax.set_ylabel("CV-AUC")
+    ax.set_ylabel("CV-AUC", fontsize=12)
     ax.grid(True, axis="y", alpha=0.3)
 
-    _finish(fig, ax, f"PCA dimension sweep: {cfg['title']}", out_png)
+    _finish(fig, ax, cfg["fig_title"], out_png)
     print(f"  ({len(sig)} bracket(s) vs k={ref_k})")
 
 
@@ -523,14 +520,14 @@ def plot_line(cfg, models, refs, out_png, ref_k, rot=35):
     ax.set_ylabel("CV-AUC")
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=8, loc="lower left", frameon=False)
-    _finish(fig, ax, f"PCA dimension sweep: {cfg['title']}", out_png)
+    _finish(fig, ax, cfg["fig_title"], out_png)
 
 
 def plot_runtime(cfg, models, t_rows, out_png, ref_k, special_k=None):
     """Core-hours per k (log-y); the per-bar label also shows wall hours.
     Fold-seconds t-test annotation and hatched bar reference the same k the
-    AUC figure uses (best-AUC k). special_k (raw full-dim arm) gets a
-    darker hatched bar."""
+    AUC figure uses (best-AUC k). special_k (raw full-dim arm) gets the
+    ladder colour + hatch."""
     ks = sorted(models)
     pending = sorted(cfg.get("pending", []))
     core_h = [cfg["wall_h"][k] * cfg["cores"][k] for k in ks]
@@ -544,7 +541,7 @@ def plot_runtime(cfg, models, t_rows, out_png, ref_k, special_k=None):
             bar.set_hatch("//")
             bar.set_edgecolor("0.2")
         if k == special_k:
-            bar.set_color(_shade(cfg["color"]))
+            bar.set_color(cfg["color"])
             bar.set_alpha(0.95)
             bar.set_hatch("//")
             bar.set_edgecolor("black")

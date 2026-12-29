@@ -1,6 +1,4 @@
 group,feature_set,label,metric,value
-csv,sparse,Sparse,auc_padded,0.7382103566673675
-csv,blosum,BLOSUM50,auc_padded,0.7329374255483148
 esmc,emb_esmc_win_zeropad,zero-pad,auc_padded,0.6989553406675542
 esmc,emb_esmc_win_padtoken,pad-token,auc_padded,0.6969388192060044
 esmc,emb_esmc_win_impute_bos_eos,EOS/BOS-repeat,auc_padded,0.6861944191406038

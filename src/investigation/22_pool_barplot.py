@@ -11,17 +11,16 @@ standard from now on. Only the naive figure is drawn (filenames keep
 the pool_naive_auc names).
 
 Bars (left to right):
-    BLOSUM50 (609 feat)                        — encodings_sweep
-    ESM-C-300M cumulative variance 80% (643 dims, hatched, no pooling)
-                                               — ev_matched_topXvariance_sweep
-    ESM-C-300M pooled x7 (mean/median/max/min/mean_max/mean_median/mean_std)
+    ESM-C-300M MPV 80% (643 dims, no pooling) — ev_matched_topXvariance_sweep
+    ESM-C-300M pooled x5 (mean/median/max/min/mean_max)
 
 Pool AUCs are the nested-CV means (cv_summary.auc_roc) parsed from the
 pool-grid cv_results JSONs (runs/<runtag>/models/flat/cv_results_*.json).
 
 Bar colors follow the PCA-sweep figures (pca_sweep_AUC_delong_
 comparison.py): ESM-C-300M #EE6677, BLOSUM50 #BBBBBB.
-The cumulative-variance anchor bar is hatched to separate it from pool bars.
+The MPV 80% anchor bar (topX cumulative-variance selection, 643 dims)
+shares the ESM-C colour; no pooling.
 
 Outputs (default runtag=pool_xgb):
     runs/pool_xgb/plots/pool_naive_auc.png (+ .csv)
@@ -41,7 +40,6 @@ from config import PROJECT_ROOT  # noqa: E402
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
 
 # fallback values if the sweep files are absent
 FALLBACK = {
@@ -54,16 +52,13 @@ COLORS = {
     "esmc": "#EE6677",       # ESM-C-300M — pca_sweep_AUC_delong_comparison
 }
 
-POOL_ORDER = ["mean", "median", "max", "min",
-              "mean_max", "mean_median", "mean_std"]
+POOL_ORDER = ["mean", "median", "max", "min", "mean_max"]
 POOL_LABEL = {
     "mean": "mean",
     "median": "median",
     "max": "max",
     "min": "min",
     "mean_max": "mean+max",
-    "mean_median": "mean+med",
-    "mean_std": "mean+std",
 }
 EMB_ORDER = ["esmc"]
 EMB_FEATURE = {
@@ -94,6 +89,21 @@ def load_pool_jsons(models_dir: Path):
             continue
         out[(mask, feat, pool)] = (float(summ["mean"]),
                                    float(summ.get("std", 0.0)))
+    return out
+
+
+def load_pool_csv(path: Path):
+    """Fallback when the cluster JSONs are absent: all rows from the
+    aggregate table this script wrote on an earlier run (masked rows
+    kept so the rewrite below stays lossless).
+    (mask, features_key, pool) -> (auc, std), same shape as load_pool_jsons."""
+    out = {}
+    if not path.exists():
+        return out
+    with open(path) as fh:
+        for r in csv.DictReader(fh):
+            out[(r["mask"], r["features"], r["pool"])] = (
+                float(r["auc_roc"]), float(r["std"]))
     return out
 
 
@@ -141,16 +151,16 @@ def load_blosum(path: Path):
 
 def draw_figure(pool_vals, blosum, esmc_var, png, csvp,
                 stats_csv=None):
-    bars = [("BLOSUM50", blosum, "encoding", False, "blosum50")]
+    bars = []
     feat = EMB_FEATURE["esmc"]
-    bars.append(("cumulative variance 80%\n(643 dims)", esmc_var, "esmc",
-                 True, "esmc_var643"))
+    bars.append(("MPV 80%\n(643 dims)", esmc_var, "esmc",
+                 False, "esmc_var643"))
     for pool in POOL_ORDER:
         val = pool_vals.get(("naive", feat, pool))
         bars.append((POOL_LABEL[pool], val, "esmc", False,
                      f"esmc_{pool}"))
 
-    fig, ax = plt.subplots(figsize=(14, 5.5))
+    fig, ax = plt.subplots(figsize=(9, 5.5))
     rows = []
     for i, (label, val, color, hatched, _arm) in enumerate(bars):
         if val is None:
@@ -162,14 +172,14 @@ def draw_figure(pool_vals, blosum, esmc_var, png, csvp,
         ax.bar(i, val[0], yerr=val[1], capsize=3, width=0.62,
                color=COLORS[color], edgecolor="black", linewidth=0.6, **kw)
         ax.text(i, val[0] + val[1] + 0.006, f"{val[0]:.3f}",
-                ha="center", fontsize=8, fontweight="bold")
+                ha="center", fontsize=9, fontweight="bold")
         rows.append({"bar": label.replace("\n", " "),
                      "auc_roc": f"{val[0]:.6f}", "std": f"{val[1]:.6f}"})
 
     present = [(i, b) for i, b in enumerate(bars) if b[1] is not None]
     ax.set_xticks([i for i, _ in present])
-    ax.set_xticklabels([b[0] for _, b in present], fontsize=8)
-    ax.set_ylabel("AUC-ROC (nested CV, mean +/- std)")
+    ax.set_xticklabels([b[0] for _, b in present], fontsize=10)
+    ax.set_ylabel("CV-AUC", fontsize=12)
     ax.grid(axis="y", alpha=0.3)
     ax.set_ylim(0, 1)
     ax.axhline(0.5, color="gray", lw=0.8, ls=":")
@@ -182,7 +192,7 @@ def draw_figure(pool_vals, blosum, esmc_var, png, csvp,
         with open(stats_csv) as fh:
             stats_rows = list(csv.DictReader(fh, delimiter="\t"))
         data_top = max(v[0] + v[1] for _, v, _, _, _ in bars if v is not None)
-        base, step, fam_lvl = data_top + 0.015, 0.016, {}
+        base, step, fam_lvl = data_top + 0.06, 0.04, {}
         for r in stats_rows:
             a, b = r["arm_a"], r["arm_b"]
             if a not in arm_x or b not in arm_x:
@@ -192,19 +202,13 @@ def draw_figure(pool_vals, blosum, esmc_var, png, csvp,
             fam_lvl[r["family"]] = lvl + 1
             y = base + lvl * step
             xa, xb = sorted((arm_x[a], arm_x[b]))
-            ax.plot([xa, xa, xb, xb], [y - 0.004, y, y, y - 0.004],
-                    lw=0.8, color="black")
-            ax.text((xa + xb) / 2, y + 0.002, r["star"],
-                    ha="center", va="bottom", fontsize=9.5)
+            ax.plot([xa, xa, xb, xb], [y - 0.006, y, y, y - 0.006],
+                    lw=1.2, color="black")
+            ax.text((xa + xb) / 2, y + 0.004, r["star"],
+                    ha="center", va="bottom", fontsize=8)
 
-    ax.legend(handles=[
-        Patch(facecolor=COLORS["encoding"], label="BLOSUM50"),
-        Patch(facecolor=COLORS["esmc"], label="ESM-C-300M padtoken"),
-        Patch(facecolor="white", hatch="///",
-              label="topX-variance (no pooling)"),
-    ], loc="lower right", fontsize=8, framealpha=0.9)
-    ax.set_title("pooled ESM-C windows (naive) vs BLOSUM50 and cumulative variance",
-                 fontsize=12)
+    ax.set_title("Pooling method comparison with XGBoost for ESM-C 300M",
+                 fontsize=16)
     fig.tight_layout()
 
     png.parent.mkdir(parents=True, exist_ok=True)
@@ -250,6 +254,11 @@ def main():
 
     print(f"Loading pool JSONs from {models_dir} ...")
     pool_vals = load_pool_jsons(models_dir)
+    if not pool_vals:
+        # cluster JSONs not pulled locally — use the aggregate table
+        agg_in = run_dir / "results" / "pool_auc_all.csv"
+        pool_vals = load_pool_csv(agg_in)
+        print(f"  no JSONs — {len(pool_vals)} results from {agg_in}")
     print(f"  {len(pool_vals)} pooled results loaded")
     for (mask, feat, pool), v in sorted(pool_vals.items()):
         print(f"  {mask:<7} {feat:<30} {pool:<11} "
@@ -281,10 +290,9 @@ def main():
     print("Pooled-window XGB AUC-ROC (nested CV, mean +/- std over 6 outer "
           "iterations). Pooling collapses the 29-slot window to one (or two) "
           "D-dim vectors per sample with no PCA (naive pooling over all 29 "
-          "slots; masked proved near-identical). Variance bar = topX "
+          "slots; masked proved near-identical). MPV 80% bar = topX "
           "cumulative-variance selection (643 raw ESM-C dims at 80% EV, "
-          "no rotation, hatched). "
-          "BLOSUM50 (0.763) = xgb one-hot baseline (encodings_sweep).")
+          "no rotation), the no-pooling anchor.")
     print("=" * 60)
 
 

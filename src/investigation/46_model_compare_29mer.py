@@ -56,12 +56,12 @@ RESULTS = CAMPAIGN / "results"
 # model key, display label, colour (padmode palette: grey / red / blue / tint)
 MODELS = [
     ("xgb",            "XGBoost",                           "#BBBBBB"),
-    ("rf",             "Random forest",                     "#EE6677"),
-    ("lr_l2",          "Logistic regression (L2)",           "#4477AA"),
-    ("lr_elasticnet",  "Logistic regression (elastic net)",  "#88CCEE"),
+    ("rf",             "RF",                                "#EE6677"),
+    ("lr_l2",          "LR (L2)",                           "#4477AA"),
+    ("lr_elasticnet",  "LR (elastic net)",                   "#88CCEE"),
 ]
 ENCODINGS = ["sparse", "blosum50"]
-ENC_LABEL = {"sparse": "One-hot (sparse)", "blosum50": "BLOSUM50"}
+ENC_LABEL = {"sparse": "One-hot", "blosum50": "BLOSUM50"}
 N_ROWS_EXPECTED = 46617
 STEP_G = 4.0          # bar centres per group: 4 models
 
@@ -126,7 +126,7 @@ def plot_bars(arms, delong_rows):
             vals.append(float(m["auc"]))
             errs.append(float(m["outer_std"]))
             colors.append(c)
-    d18._padmode_bars(ax, xs, vals, errs, colors)
+    d18._padmode_bars(ax, xs, vals, errs, colors, label_fontsize=9)
     ax.axvline(3.5, color="grey", linestyle="--", linewidth=0.8)  # divider
 
     fam = {(r["encoding"], r["model_b"]): r for r in delong_rows}
@@ -136,26 +136,28 @@ def plot_bars(arms, delong_rows):
             r = fam[(enc, MODELS[mi][0])]
             pairs.append((gi * STEP_G + 0, gi * STEP_G + mi,
                           r["p"], r["p_adj"]))
-    d18._padmode_brackets(ax, pairs, vals, stars_only=True)
+    d18._padmode_brackets(ax, pairs, vals, stars_only=True, fontsize=8,
+                          fallback_fontsize=7.5)
 
     # padmode style: group labels as x ticks at group centres
     ax.set_xticks([gi * STEP_G + (len(MODELS) - 1) / 2
                    for gi in range(len(ENCODINGS))])
     ax.set_xticklabels([ENC_LABEL[e] for e in ENCODINGS],
-                       rotation=0, ha="center", fontsize=9)
+                       rotation=0, ha="center", fontsize=10)
 
     legend = [(lbl, c) for _m, lbl, c in MODELS]
     d18._finish_padmode(
         fig, ax,
-        "Which model do we take forward?",
+        "Initial model selection using sparse and BLOSUM50 encodings",
         PLOTS / "model_compare_29mer_bars.png",
-        legend)
+        legend,
+        ylabel_fontsize=12, title_fontsize=16)
 
 
 def plot_roc(arms, fold_vec, y):
     for enc in ENCODINGS:
         fig, ax = plt.subplots(figsize=(7.2, 5.6))
-        title_enc = "BLOSUM50" if enc == "blosum50" else "one-hot"
+        title_enc = "BLOSUM50" if enc == "blosum50" else "sparse"
         for model, lbl, c in MODELS:
             m = arms[(model, enc)]
             fpr, tpr, _ = roc_curve(y, m["probs"])
@@ -164,11 +166,13 @@ def plot_roc(arms, fold_vec, y):
             ax.plot(fpr, tpr, color=c, ls=ls, lw=2.2,
                     label=f"{lbl} [AUC {m['auc']:.3f}]")
         ax.plot([0, 1], [0, 1], ls="--", color="#888888", lw=0.9)
-        ax.set_xlabel("False positive rate")
-        ax.set_ylabel("True positive rate")
-        ax.set_title(f"ROC curves for four candidate models ({title_enc})")
+        ax.set_xlabel("False positive rate", fontsize=12)
+        ax.set_ylabel("True positive rate", fontsize=12)
+        ax.set_title(f"Baseline classifier ROC curves on {title_enc} encoding",
+                     fontsize=16)
+        ax.tick_params(labelsize=10)
         ax.grid(alpha=0.3)
-        ax.legend(fontsize=9.5, loc="lower right", frameon=False)
+        ax.legend(fontsize=10, loc="lower right", frameon=False)
         fig.tight_layout()
         out = PLOTS / f"roc_{enc}.png"
         fig.savefig(out, dpi=200, bbox_inches="tight", facecolor="white")

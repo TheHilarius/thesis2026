@@ -2,7 +2,7 @@
 """
 16_mpnn_padmode_plot.py
 ProteinMPNN comparison figures — padmode_choice figure convention:
-AUC-ROC bars + DeLong significance brackets (raw p + Holm p_adj), one
+CV-AUC bars + DeLong significance brackets (stars from Holm p_adj), one
 figure for all peptides and a _subset duplicate for padded peptides only.
 
 Campaigns (--campaign):
@@ -52,7 +52,7 @@ from config import PROJECT_ROOT  # noqa: E402
 # Paul Tol bright (colour-blind safe); green = MPNN group, blue = ESM-IF
 MPNN_COLOR = "#44AA99"
 ESMIF_COLOR = "#4477AA"
-GROUP_OF_COLOR = {MPNN_COLOR: "ProteinMPNN 90%", ESMIF_COLOR: "ESM-IF"}
+GROUP_OF_COLOR = {MPNN_COLOR: "ProteinMPNN 90% EV", ESMIF_COLOR: "ESM-IF 90% EV"}
 
 # CSV schema: 15_ stores model_a/model_b per pair row -> auc_a/auc_b.
 # Bars: (model key in paired_tests.csv, label, feature-set key, colour).
@@ -86,8 +86,6 @@ CAMPAIGNS = {
             ("v48030", "v_48_030\n(0.30 Å)", "emb_mpnn_v48030_zeropad",
              MPNN_COLOR),
             ("eos_bos_repeat@4308", "ESM-IF\nEOS/BOS 90%\n(k=4308)",
-             "emb_esmif_eos_bos_repeat", ESMIF_COLOR),
-            ("eos_bos_repeat@632", "ESM-IF\nEOS/BOS 60%\n(k=632)",
              "emb_esmif_eos_bos_repeat", ESMIF_COLOR)],
     },
 }
@@ -128,7 +126,7 @@ def load_groups(paired_csv: Path, test_groups: list[str], arms: list[str]) -> di
 
 def plot_bars(g: dict, bars: list[tuple], title: str, outfile: Path) -> None:
     """AUC bars + hub DeLong brackets (bars[0] vs every other bar) —
-    padmode_choice style: widest span on top, text = raw p + Holm p_adj."""
+    padmode_choice style: widest span on top, text = stars from Holm p_adj."""
     labels = [lbl for _, lbl, _, _ in bars]
     values = [g["auc"][key] for key, _, _, _ in bars]
 
@@ -138,7 +136,7 @@ def plot_bars(g: dict, bars: list[tuple], title: str, outfile: Path) -> None:
            edgecolor="black", linewidth=0.5)
     for xi, v in zip(x, values):
         ax.text(xi, v + 0.005, f"{v:.3f}", ha="center", va="bottom",
-                fontsize=8)
+                fontsize=9)
     ax.set_ylim(0, 1.0)
 
     # hub brackets: bars[0] (default arm) vs every other bar with a pair
@@ -158,14 +156,13 @@ def plot_bars(g: dict, bars: list[tuple], title: str, outfile: Path) -> None:
                 color="black", lw=0.9)
         star_src = pair["p_adj"] if pair["p_adj"] is not None else pair["p"]
         ax.text((x[hub] + x[j]) / 2, y_br + lvl_step * 0.12,
-                f"{pdp.fmt_p_pair(pair['p'], pair['p_adj'])} "
-                f"({pdp.stars(star_src)})",
-                ha="center", va="bottom", fontsize=7.5)
+                pdp.stars(star_src),
+                ha="center", va="bottom", fontsize=8)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=9)
-    ax.set_ylabel("AUC-ROC")
-    ax.set_title(title)
+    ax.set_xticklabels(labels, fontsize=10)
+    ax.set_ylabel("CV-AUC", fontsize=12)
+    ax.set_title(title, fontsize=16)
     ax.grid(axis="y", alpha=0.3)
 
     # divider + legend between colour groups (padmode_choice convention)
@@ -178,7 +175,7 @@ def plot_bars(g: dict, bars: list[tuple], title: str, outfile: Path) -> None:
         handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor="black")
                    for c in present]
         ax.legend(handles, [GROUP_OF_COLOR[c] for c in present],
-                  fontsize=11, loc="center left", bbox_to_anchor=(1.01, 0.5),
+                  fontsize=10, loc="center left", bbox_to_anchor=(1.01, 0.5),
                   frameon=False)
 
     fig.tight_layout()
@@ -286,12 +283,10 @@ def main() -> None:
         return
 
     for suffix, scope, g, _ in groups:
-        n_rows = next(iter(g["pairs"].values()))["n_rows"]
         plot_bars(
             g, bars,
-            f"ProteinMPNN — held-out AUC-ROC, {scope}\n"
-            f"nested CV (OOF), n={n_rows:,}; DeLong brackets: "
-            f"{bars[0][1].splitlines()[0]} vs each arm, raw p + Holm p_adj",
+            "ProteinMPNN checkpoint and ESM-IF comparison"
+            + (" (subset)" if suffix == "_subset" else ""),
             out_dir / f"{camp['stem']}{suffix}.png",
         )
     print(f"\n  plots in: {out_dir}")

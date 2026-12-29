@@ -67,15 +67,16 @@ BAR_ORDER = [
     ("emb_esmif_boundary", "boundary-repeat", "esmif"),
 ]
 
-# Paul Tol bright qualitative scheme (SRON/EPS/TN/09-002, colour-blind safe)
+# Paul Tol bright qualitative scheme (SRON/EPS/TN/09-002, colour-blind safe);
+# esmc red = ESM-C-600M #C95461 (300M is #EE6677, 6B is #B24C59)
 GROUP_COLORS = {
     "csv":   "#BBBBBB",
-    "esmc":  "#EE6677",
+    "esmc":  "#C95461",
     "esmif": "#4477AA",
 }
 GROUP_LABELS = {
     "csv": "AA encoding",
-    "esmc": "ESM-C 90%",
+    "esmc": "ESM-C 600M 90%",
     "esmif": "ESM-IF 90%",
 }
 
@@ -83,9 +84,8 @@ BAR_BY_KEY = {k: (k, l, g) for k, l, g in BAR_ORDER}
 
 # Which bars each figure shows (order preserved from BAR_ORDER)
 LAYOUTS = {
-    # padmode decision figure: AA encodings + 4+4 fill modes
-    "padmode": ["sparse", "blosum",
-                "emb_esmc_win_zeropad", "emb_esmc_win_padtoken",
+    # padmode decision figure: 4+4 fill modes
+    "padmode": ["emb_esmc_win_zeropad", "emb_esmc_win_padtoken",
                 "emb_esmc_win_impute_bos_eos", "emb_esmc_win_impute_boundary",
                 "emb_esmif_win", "emb_esmif_pad",
                 "emb_esmif_eos_bos_repeat", "emb_esmif_boundary"],
@@ -305,7 +305,7 @@ def main():
                          "adjusted annotations)")
     ap.add_argument("--layout", default="padmode",
                     choices=sorted(LAYOUTS),
-                    help="bar set: padmode (sparse+BLOSUM+8 fill modes) or "
+                    help="bar set: padmode (8 fill modes) or "
                          "baselines (5 CSV feature sets)")
     ap.add_argument("--out", default="results/figures/investigation",
                     help="Output directory for PNG + CSV")
@@ -342,8 +342,8 @@ def main():
             raise SystemExit(f"No rows for model='{args.model}' in {subset_path}")
         metric_name = "auc_padded"
         suffix = "_subset"
-        ylabel = "AUC-ROC"
-        title = "Held-out AUC, padded peptides only"
+        ylabel = "CV-AUC"
+        title = "Terminal padding strategy comparison with XGBoost (subset)"
         stats = maybe_stats("subset")
     elif args.runtime_tsv:
         rt_path = Path(args.runtime_tsv)
@@ -369,8 +369,8 @@ def main():
             )
         metric_name = args.metric
         suffix = ""
-        ylabel = "AUC-ROC"
-        title = "Held-out AUC, all peptides"
+        ylabel = "CV-AUC"
+        title = "Terminal padding strategy comparison with XGBoost (all peptides)"
         stats = maybe_stats("full")
 
     layout_keys = LAYOUTS[args.layout]
@@ -394,11 +394,15 @@ def main():
     x = np.arange(n)
     colors = [GROUP_COLORS[g] for g in groups]
     is_runtime = args.runtime_tsv is not None
+    # padmode figures: legend sits below the x-axis at the ESM-C/ESM-IF
+    # divider
+    inside_legend = (not is_runtime and args.layout == "padmode"
+                     and "esmc" in groups and "esmif" in groups)
 
     # resolve bracket geometry before drawing so brackets fit under y=1
     # (fixed axis) — no labels spilling over the title or the axes box
     key_to_x, by_group, y0, step = {}, {}, 0.0, 0.0
-    br_fontsize = 7.5
+    br_fontsize = 8
     if stats:
         xi = 0
         for key in layout_keys:
@@ -448,7 +452,7 @@ def main():
         headroom = 0.97 - y0 - max(values) * 0.03
         step = min(max(values) * 0.085, headroom / (max_lvl - 1 + 0.35))
         if step < max(values) * 0.05:
-            br_fontsize = 6.5
+            br_fontsize = 7.5
 
     fig_h = 5.5
     if stats:
@@ -465,7 +469,7 @@ def main():
     else:
         for xi, v in zip(x, values):
             ax.text(xi, v + 0.005, f"{v:.3f}", ha="center", va="bottom",
-                    fontsize=8)
+                    fontsize=9)
         ax.set_ylim(0, 1.0)
 
     # significance brackets (15_ stats); staggered per group — widest
@@ -497,9 +501,9 @@ def main():
                         ha="center", va="bottom", fontsize=br_fontsize)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=9)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=10)
+    ax.set_ylabel(ylabel, fontsize=12)
+    ax.set_title(title, fontsize=16)
     for i in range(1, n):  # dividers between group transitions
         if groups[i] != groups[i - 1]:
             ax.axvline(i - 0.5, color="grey", linestyle="--", linewidth=0.8)
@@ -510,9 +514,24 @@ def main():
         handles = [plt.Rectangle((0, 0), 1, 1, facecolor=GROUP_COLORS[g],
                                  edgecolor="black")
                    for g in present_groups]
-        ax.legend(handles, [GROUP_LABELS[g] for g in present_groups],
-                  fontsize=11, loc="center left", bbox_to_anchor=(1.01, 0.5),
-                  frameon=False)
+        labels_g = [GROUP_LABELS[g] for g in present_groups]
+        # divider between the ESM-C and ESM-IF blocks (x in data coords)
+        div_x = next((i - 0.5 for i in range(1, n)
+                      if groups[i - 1] == "esmc" and groups[i] == "esmif"),
+                     None)
+        if inside_legend and div_x is not None:
+            # outside the panel, under the rotated x tick labels
+            ax.legend(handles, labels_g, fontsize=10, ncol=2,
+                      frameon=True, facecolor="white", framealpha=0.85,
+                      edgecolor="none",
+                      loc="upper center",
+                      bbox_to_anchor=(div_x, -0.15),
+                      bbox_transform=ax.get_xaxis_transform())
+        else:
+            ax.legend(handles, labels_g,
+                      fontsize=11, loc="center left",
+                      bbox_to_anchor=(1.01, 0.5),
+                      frameon=False)
 
     fig.tight_layout()
     if is_runtime:
