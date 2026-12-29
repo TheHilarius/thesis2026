@@ -145,6 +145,9 @@ obj_js <- createDiffLogoObject(pwm1 = ppm_1, pwm2 = ppm_0,
 cat("Running DiffLogo permutation test",
     "(1000 permutations x", ncol(ppm_1), "positions) ...\n")
 t0 <- Sys.time()
+# permutation p-values were unseeded (re-runs redraw them) — seed so stars
+# are reproducible from here on
+set.seed(42)
 obj_ppm <- enrichDiffLogoObjectWithPvalues(obj_ppm, n1 = n1, n2 = n2,
                                            numberOfPermutations = 1000)
 cat("  done in", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1),
