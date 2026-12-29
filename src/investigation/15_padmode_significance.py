@@ -317,7 +317,7 @@ def main():
               f"emb + {len(baseline_probs)} baseline OOF vectors; "
               f"masks ESM-C=1443 / ESM-IF=1442 / "
               f"ProteinMPNN={int(masks['ProteinMPNN'].sum())} "
-              f"(no cross-toolkit pairs)")
+              f"(no cross-toolkit subset pairs)")
 
     run_build_asserts()
 
@@ -438,6 +438,20 @@ def main():
                     "folds": {**ckpt_fold_full[ctk], **pad_fold_full[tk]},
                     "padded": masks[ctk], "pairs": cross_pairs,
                     "subset": same_mask})
+
+    # Cross-toolkit padmode pair (ESM-C pad_token vs ESM-IF eos_bos_repeat).
+    # Masks differ (1443 vs 1442 rows) -> full-data DeLong block only.
+    if args.arm_key == "padtype" and pad_probs["ESM-C"] and pad_probs["ESM-IF"]:
+        campaigns.append({
+            "prefix": "pad_vs_esmc_esmif",
+            "probs": {**{f"esmc:{k}": v for k, v in pad_probs["ESM-C"].items()},
+                      **{f"esmif:{k}": v for k, v in pad_probs["ESM-IF"].items()}},
+            "folds": {**{f"esmc:{k}": v for k, v in pad_fold_full["ESM-C"].items()},
+                      **{f"esmif:{k}": v for k, v in pad_fold_full["ESM-IF"].items()}},
+            "padded": masks["ESM-C"],
+            "pairs": [("esmc:pad_token", "esmif:eos_bos_repeat")],
+            "subset": False,
+        })
 
     # ── Smoke: DeLong asserts on one pair, then exit ──
     if args.smoke:
