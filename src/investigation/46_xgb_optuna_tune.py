@@ -116,14 +116,23 @@ def load_matrix(features_key: str, args=None):
     df_split = pd.read_csv(split_path)
     print(f"Split data: {split_path}  ({df_split.shape[0]} rows)")
 
-    # per-peptide pad-count context features (verbatim from 04_modelling main)
+    # per-peptide pad-count context features (verbatim from 04_modelling
+    # main, width-inferred revision): flank width inferred from
+    # full_context (19 -> 5, 29 -> 10) so pads match the table's actual
+    # window; falls back to 5 (19-mer thesis variant). Legacy hardcoded 10
+    # was wrong on every flank5 table (docs/r_pipeline_flank_flag_plan.md).
+    _flank_w = 5
+    if "full_context" in df_split.columns:
+        _ctx_len = int(df_split["full_context"].astype(str).str.len().median())
+        if _ctx_len >= 9 and (_ctx_len - 9) % 2 == 0:
+            _flank_w = (_ctx_len - 9) // 2
     if "start" in df_split.columns and "n_pad" not in df_split.columns:
-        df_split["n_pad"] = 10 - np.minimum(
-            10, df_split["start"].astype(int) - 1)
+        df_split["n_pad"] = _flank_w - np.minimum(
+            _flank_w, df_split["start"].astype(int) - 1)
     if ("protein_length" in df_split.columns and "end" in df_split.columns
             and "c_pad" not in df_split.columns):
-        df_split["c_pad"] = 10 - np.minimum(
-            10, df_split["protein_length"].astype(int)
+        df_split["c_pad"] = _flank_w - np.minimum(
+            _flank_w, df_split["protein_length"].astype(int)
             - df_split["end"].astype(int))
 
     feat_cfg = get_feature_set_config(features_key)
