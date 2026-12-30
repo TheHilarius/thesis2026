@@ -324,7 +324,6 @@ def load_all_components(df_split, feat_cfg, pca_mode="flat",
     # only used when an AA-encoding component is selected.
     AA_ENCODING_COMPONENTS = {
         "sparse", "blosum45", "blosum50", "blosum62", "blosum80", "blosum90",
-        "blosum50_core", "blosum50_flank",
         "kidera", "atchley", "compositional"
     }
     csv_feature_cols = []
@@ -1845,13 +1844,22 @@ if __name__ == "__main__":
     # coordinates, NOT from the embedding pad_mask). These are context features
     # that exist for every peptide regardless of which embedding/PCA is used,
     # so they live outside the PCA pipeline entirely.
+    # Flank width is inferred from full_context (19 -> 5, 29 -> 10) so the
+    # pad counts always describe the table's actual window; falls back to 5
+    # (the 19-mer thesis variant) when the column is absent. Legacy hardcoded
+    # 10 was wrong on every flank5 table (docs/r_pipeline_flank_flag_plan.md).
+    _flank_w = 5
+    if "full_context" in df_split.columns:
+        _ctx_len = int(df_split["full_context"].astype(str).str.len().median())
+        if _ctx_len >= 9 and (_ctx_len - 9) % 2 == 0:
+            _flank_w = (_ctx_len - 9) // 2
     if "start" in df_split.columns and "n_pad" not in df_split.columns:
-        df_split["n_pad"] = 10 - np.minimum(
-            10, df_split["start"].astype(int) - 1)
+        df_split["n_pad"] = _flank_w - np.minimum(
+            _flank_w, df_split["start"].astype(int) - 1)
     if ("protein_length" in df_split.columns and "end" in df_split.columns
             and "c_pad" not in df_split.columns):
-        df_split["c_pad"] = 10 - np.minimum(
-            10, df_split["protein_length"].astype(int)
+        df_split["c_pad"] = _flank_w - np.minimum(
+            _flank_w, df_split["protein_length"].astype(int)
             - df_split["end"].astype(int))
 
     if FOLD_COL not in df_split.columns:
