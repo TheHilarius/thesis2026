@@ -97,14 +97,12 @@ LOCKED_MODELS = [
         "cv_tag": "xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb",
     },
     {
-        "short": "XGB handcrafted+blosum50 (optuna tuned)",
+        "short": "XGB handcrafted+blosum50 (width-5 retrained champion)",
         "feature_set": "handcrafted + blosum50 (19-mer flat)",
         "family": "xgb",
-        "metrics_tag":
-            "xgb_handcrafted_blosum50_flat_xgblr0p010746315653295528n4797",
-        "cv_dir": "runs/xgb_optuna_validation_full_hc/models/flat",
-        "cv_tag":
-            "xgb_handcrafted_blosum50_flat_xgblr0p010746315653295528n4797",
+        "metrics_tag": "xgb_handcrafted_blosum50_flat_xgblr0p02n5000",
+        "cv_dir": "runs/xgb_optuna_validation_full_hc_width5/models/flat",
+        "cv_tag": "xgb_handcrafted_blosum50_flat_xgblr0p02n5000",
     },
 ]
 
@@ -248,6 +246,21 @@ def write_md(out_dir, df_rows, pending, n9, n10):
 
     lines.append(
         "\n## Notes\n\n"
+        "- **M6 provenance (model swap)**: the campaign's hc+blosum50 "
+        "model is the WIDTH-5 RETRAINED champion "
+        "(xgb_handcrafted_blosum50_flat_xgblr0p02n5000, CV pooled "
+        "0.7739 ± 0.0049). The originally locked run (CV 0.7756) was "
+        "disqualified before external scoring: its training handcrafted "
+        "features carried 10-aa flank aggregates computed over "
+        "non-existent flanks in the 19-mer regime (legacy 29-mer "
+        "convention). The training table was corrected (width-5 splice) "
+        "and the optuna arm retrained — fix cost 0.0017 CV AUC; the "
+        "feature contract is identical (455 names). The scoring table "
+        "df_handcrafted_assarsson.csv is built to the width-5 "
+        "convention; 6 Q76ZQ3 rows carry NA structural features (no "
+        "NSP3 output — protein outside the 130-5000 length window; "
+        "ledger kept) and are replayed through the fold artifacts "
+        "exactly as at training.\n"
         "- **Ensembling**: every model row averages the probabilities of "
         "ALL 30 nested inner models (6 outer x 5 inner) — the same "
         "predict_with_averaging logic as training-time validation. "

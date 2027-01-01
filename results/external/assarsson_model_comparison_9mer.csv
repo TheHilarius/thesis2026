@@ -6,4 +6,4 @@ XGB blosum50 (optuna tuned),blosum50 (19-mer flat),xgb,0.7735 ± 0.0054,0.7324,0
 CNN 6B champion (k19 c128 dp0.2 meanmax),emb_esmc6b_win_padtoken (raw 19x2560),cnn,0.7359 ± 0.0040,0.6211,0.7333,0.4384,22,4,37,10,30,assarsson_cnn_simple_k19_c128_emb_esmc6b_win_padtoken_cnn_metrics_20261221_145326.json
 FFNN 6B champion (w512 dp0.5),emb_esmc6b_win_padtoken (raw 19x2560),ffnn,0.7355 ± 0.0044,0.6113,0.7339,0.3836,23,3,42,5,30,assarsson_ffnn_simple_w512_emb_esmc6b_win_padtoken_ffnn_metrics_20261221_145347.json
 "XGB dimselect top1437 (6B, untuned arm)",emb_esmc6b_win_padtoken (dimselect 19x1437),xgb,0.7188 ± 0.0042,0.5646,0.722,0.3836,24,2,43,4,30,assarsson_xgb_emb_esmc6b_win_padtoken_dimselect_top1437_xgb_metrics_20261221_145156.json
-XGB handcrafted+blosum50 (optuna tuned),handcrafted + blosum50 (19-mer flat),xgb,-,-,-,-,-,-,-,-,-,PENDING — no metrics JSON yet
+XGB handcrafted+blosum50 (width-5 retrained champion),handcrafted + blosum50 (19-mer flat),xgb,0.7739 ± 0.0049,0.7406,0.8151,0.589,24,2,28,19,30,assarsson_xgb_handcrafted_blosum50_flat_xgblr0p02n5000_metrics_20270101_200250.json

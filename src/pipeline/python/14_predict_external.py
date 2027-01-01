@@ -412,7 +412,9 @@ def load_data_assarsson(feat_cfg, saved_names, args):
             if df is None:
                 df = cdf
             else:
-                drop = [c for c in ("peptide", config.LABEL_COL)
+                # Keep 'peptide' (it is the merge key); drop only the
+                # label-like copies so they never suffix-collide.
+                drop = [c for c in (config.LABEL_COL, "true_label")
                         if c in cdf.columns]
                 df = df.merge(cdf.drop(columns=drop), on="peptide",
                               validate="one_to_one")
