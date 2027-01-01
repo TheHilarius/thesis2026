@@ -33,8 +33,12 @@ case "${ALLELE}" in
     FASTA_PATH="data/raw/fasta/combined_positives_only.fasta" ;;
   hla_a0101)
     FASTA_PATH="data/raw/fasta/hla_a0101_positives_only.fasta" ;;
+  assarsson)
+    # external vaccinia set: proteins fasta generated from
+    # df_assarsson.csv's own sequence column (pipe-format headers)
+    FASTA_PATH="data/raw/fasta/assarsson_proteins.fasta" ;;
   *)
-    echo "ERROR: unknown allele '${ALLELE}' (expected hla0201 or hla_a0101)"
+    echo "ERROR: unknown allele '${ALLELE}' (expected hla0201, hla_a0101 or assarsson)"
     exit 1 ;;
 esac
 

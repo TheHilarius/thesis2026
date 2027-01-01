@@ -20,11 +20,18 @@
 # partner's ENTER install and is readable/executable by s204692.
 # Override via env vars on other machines.
 
-# Conda env with torch (GPU build)
+# Conda env with torch (GPU build). The legacy ENTER nsp3_gpu env was
+# removed in the Dec-28 home cleanup — set NSP3_PYTHON to a venv python
+# (e.g. the repo env_esmc6b, torch cu13x; proven by nsp3_supply_v3.sh)
+# to skip the conda activation entirely; unset = legacy conda path.
 NSP3_CONDA_SH="${NSP3_CONDA_SH:-/home/people/s204581/ENTER/etc/profile.d/conda.sh}"
 NSP3_ENV="${NSP3_ENV:-nsp3_gpu}"
-source "$NSP3_CONDA_SH"
-conda activate "$NSP3_ENV"
+if [ -n "${NSP3_PYTHON:-}" ]; then
+    echo "NSP3_PYTHON set: using ${NSP3_PYTHON} (conda activation skipped)"
+else
+    source "$NSP3_CONDA_SH"
+    conda activate "$NSP3_ENV"
+fi
 
 BATCH_DIR="${1:-data/raw/fasta/batches}"
 NSP3_DIR="${NSP3_DIR:-/home/projects1/thesis_s204692_s204581/NetSurfP-3.0_standalone}"
@@ -50,7 +57,7 @@ for batch_file in "$BATCH_DIR"/*batch_*.fasta; do
     fi
 
     echo "[RUN] $batch ($seq_count sequences, GPU) — starting at $(date +%H:%M:%S)"
-    python "$NSP3_DIR/nsp3.py" \
+    "${NSP3_PYTHON:-python}" "$NSP3_DIR/nsp3.py" \
         -m "$NSP3_DIR/models/nsp3.pth" \
         -i "$batch_file" \
         -o "${OUTPUT_BASE}/${batch}" \

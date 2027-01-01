@@ -35,8 +35,12 @@ case "$ALLELE" in
     INPUT="data/raw/fasta/hla_a0101_positives_only_nsp3_clean.fasta"
     BATCH_DIR="data/raw/fasta/a0101_nsp3_batches"
     PREFIX="a0101_batch" ;;
+  assarsson)
+    INPUT="data/raw/fasta/assarsson_proteins_nsp3_clean.fasta"
+    BATCH_DIR="data/raw/fasta/assarsson_nsp3_batches"
+    PREFIX="assarsson_batch" ;;
   *)
-    echo "Usage: bash src/tools/netsurfp/prepare_nsp3_batches.sh [hla0201|hla_a0101]"
+    echo "Usage: bash src/tools/netsurfp/prepare_nsp3_batches.sh [hla0201|hla_a0101|assarsson]"
     echo "  Got: '$ALLELE'"
     exit 1 ;;
 esac

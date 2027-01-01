@@ -23,8 +23,11 @@ case "$ALLELE" in
   hla_a0101)
     INPUT="data/raw/fasta/hla_a0101_positives_only.fasta"
     OUTPUT="data/raw/fasta/hla_a0101_positives_only_nsp3_clean.fasta" ;;
+  assarsson)
+    INPUT="data/raw/fasta/assarsson_proteins.fasta"
+    OUTPUT="data/raw/fasta/assarsson_proteins_nsp3_clean.fasta" ;;
   *)
-    echo "Usage: bash src/tools/netsurfp/nsp3_clean_fasta.sh [hla0201|hla_a0101]"
+    echo "Usage: bash src/tools/netsurfp/nsp3_clean_fasta.sh [hla0201|hla_a0101|assarsson]"
     echo "  Got: '$ALLELE'"
     exit 1 ;;
 esac
