@@ -59,6 +59,11 @@ fi
 
 # Config
 AF2_BASE="https://alphafold.ebi.ac.uk/files"
+# 2026 AFDB note: files/ rejects the default curl UA at the edge (403) and
+# migrated entries use modelEntityId naming (AF-<numeric>-model_v1.pdb, no
+# legacy AF-<acc>-F1-model_vN) — fetch_af2 tries the legacy scheme first,
+# then resolves the current pdbUrl via the prediction API.
+CURL_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 # FASTA_PATH set per-allele in the case block above
 mkdir -p "${OUT_DIR}/alphafold"
 # Hybrid shared-pool design: the resume READS the shared legacy fetch_log
@@ -135,7 +140,7 @@ fetch_af2() {
     for version in 6 5 4; do
         local url="${AF2_BASE}/AF-${uniprot_id}-F1-model_v${version}.pdb"
 
-        http_status=$(curl -s -o "${out_file}" \
+        http_status=$(curl -s -A "${CURL_UA}" --compressed -o "${out_file}" \
                            -w "%{http_code}" \
                            --retry 2 \
                            --retry-delay 1 \
@@ -149,6 +154,30 @@ fetch_af2() {
 
         rm -f "${out_file}"
     done
+
+    # 2026 AFDB release fallback: resolve the current pdbUrl via the
+    # prediction API (migrated entries carry no legacy -F1-model_vN file)
+    local api_url="https://alphafold.ebi.ac.uk/api/prediction/${uniprot_id}"
+    local pdb_url
+    pdb_url=$(curl -s -A "${CURL_UA}" --compressed --max-time 30 "${api_url}" | \
+              python3 -c "import json,sys
+try:
+    d = json.load(sys.stdin)
+    print(d[0]['pdbUrl'] if d else '')
+except Exception:
+    print('')" 2>/dev/null)
+    if [[ -n "${pdb_url}" ]]; then
+        http_status=$(curl -s -A "${CURL_UA}" --compressed -o "${out_file}" \
+                          -w "%{http_code}" \
+                          --retry 2 \
+                          --max-time 60 \
+                          "${pdb_url}" || echo "000")
+        if [[ "${http_status}" == "200" ]]; then
+            echo "api"
+            return 0
+        fi
+        rm -f "${out_file}"
+    fi
 
     echo "none"
     return 1
